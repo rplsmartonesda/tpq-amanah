@@ -5,7 +5,7 @@
 //   1. SPTJM                  - one per receiving teacher, with a box for the 10.000 materai (signed by hand)
 //   2. Daftar Hadir Santri    - per teacher: a cover, then per month and class (badal included)
 //   3. Daftar Hadir Guru      - a cover, then ONE recap for the TPQ: all receiving teachers x days, per month
-//   4. Jurnal Mengajar        - per teacher: a cover plus the first 3 sheets from the start of the period,
+//   4. Jurnal Mengajar        - per teacher: a cover plus 3 sheets from the chosen end of the period,
 //                               laid out like the paper "Buku Jurnal & Berita Acara"
 // One teacher ("guru"): their cover, SPTJM, Daftar Hadir Santri and Jurnal Mengajar.
 //
@@ -15,13 +15,20 @@
 
 import { drawCover } from './lpjCover.js'
 import { drawSignature } from './lpjSignature.js'
+import { buildStudentPrintTables } from './lpjAttendancePrint.js'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const DAYS_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
-const STUDENT_CODE = { hadir: 'H', izin: 'I', sakit: 'S', alfa: 'A', alpa: 'A' }
+const STUDENT_CODE = { hadir: 'H', izin: 'I', sakit: 'S', alfa: 'A', alpa: 'A', projected: 'H*' }
 const TEACHER_CODE = { hadir: 'H', izin: 'I', sakit: 'S', alfa: 'A', alpa: 'A', tidak_hadir: 'A' }
+const ATTENDANCE_TOTALS = ['H', 'I', 'S', 'A']
+const PROJECTED_CODE = 'H*'
+const ATTENDANCE_LEGEND = 'Keterangan: H = Hadir, I = Izin, S = Sakit, A = Alpa'
+const PRINT_LEGEND = 'H* = Hadir sementara untuk persiapan LPJ. Total H hanya menghitung absensi tercatat.'
+const STUDENT_DAILY_LEGEND = 'BC = Belum tercatat, NJ = Naik jilid, NA = Nonaktif, PV = Perlu verifikasi.'
+const STUDENT_DASH_LEGEND = '– = Di luar jilid/jadwal, sengaja dikosongkan, atau tanggal keluar belum tercatat.'
 
 const GREEN = [27, 94, 32]
 const GREY_TEXT = [110, 110, 110]
@@ -343,7 +350,7 @@ function sptjmPage(ctx, d) {
 /* ---------------------------------------------------------------- 2. Daftar Hadir Santri */
 
 // Students x sessions for one class in one month. Exported for the tests.
-export function studentMatrix(month) {
+export function studentMatrix(month, totals = ATTENDANCE_TOTALS) {
   const groups = new Map()
   for (const day of month.days) {
     for (const session of day.sessions || []) {
@@ -376,8 +383,7 @@ export function studentMatrix(month) {
       const rows = [...students.values()]
         .sort((a, b) => a.name.localeCompare(b.name, 'id'))
         .map((st) => {
-          const count = (code) => st.codes.filter((c) => c === code).length
-          return { name: st.name, codes: st.codes, totals: [count('H'), count('I'), count('S'), count('A')] }
+          return { name: st.name, codes: st.codes, totals: totals.map((code) => st.codes.filter((c) => c === code).length) }
         })
       return { level: group.level, columns, rows }
     })
@@ -385,22 +391,36 @@ export function studentMatrix(month) {
 
 function studentAttendance(ctx, d) {
   const { doc, autoTable } = ctx
-  for (const month of d.months) {
-    const groups = studentMatrix(month)
+  const through = ctx.attendanceThrough
+  const months = through ? d.months.filter((month) => month.days[0].date <= through) : d.months
+  const tables = ctx.printStudentTables?.get(d.guru.id) || []
+  const totals = through ? [...ATTENDANCE_TOTALS, PROJECTED_CODE] : ATTENDANCE_TOTALS
+  const cutoff = through ? [`Batas cetak daftar hadir: ${tanggalPanjang(through)}`] : []
+  const monthGroups = months.map((month) => ({
+    label: month.label,
+    groups: through ? tables.filter((table) => table.period === month.period && !table.continuation) : studentMatrix(month, totals),
+  }))
+  for (const table of tables.filter((table) => table.continuation)) monthGroups.push({ label: table.label, groups: [table] })
+  for (const { label, groups } of monthGroups) {
     if (groups.length === 0) {
       const y = startPage(ctx, 'landscape')
-      titleBlock(ctx, y, 'DAFTAR HADIR SANTRI', [`Bulan ${month.label}   |   Guru: ${d.guru.name}`, 'Tidak ada sesi mengajar dengan absensi santri pada bulan ini.'])
+      const emptyMessage = through
+        ? 'Tidak ada data absensi santri untuk dicetak pada bulan ini.'
+        : 'Tidak ada sesi mengajar dengan absensi santri pada bulan ini.'
+      titleBlock(ctx, y, 'DAFTAR HADIR SANTRI', [`Bulan ${label}   |   Guru: ${d.guru.name}`, ...cutoff, emptyMessage])
       continue
     }
     for (const group of groups) {
       let y = startPage(ctx, 'landscape')
-      y = titleBlock(ctx, y, 'DAFTAR HADIR SANTRI', [`Bulan ${month.label}   |   Kelas: ${group.level}   |   Guru: ${d.guru.name}`])
+      const title = group.continuation ? 'KELANJUTAN ABSENSI SANTRI' : 'DAFTAR HADIR SANTRI'
+      const teacherLabel = group.continuation ? 'Guru pada lampiran asal' : 'Guru'
+      y = titleBlock(ctx, y, title, [`Bulan ${label}   |   Kelas: ${group.level}   |   ${teacherLabel}: ${d.guru.name}`, ...cutoff])
       const dateCols = group.columns.length
-      const free = pageSize(doc).w - 24 - 9 - 48 - 4 * 8
-      const colW = Math.max(5.5, Math.min(12, free / Math.max(dateCols, 1)))
+      const free = pageSize(doc).w - 24 - 9 - 48 - totals.length * 8
+      const colW = Math.max(through ? 0 : 5.5, Math.min(12, free / Math.max(dateCols, 1)))
       const columnStyles = { 0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 48, halign: 'left' } }
       for (let i = 0; i < dateCols; i++) columnStyles[i + 2] = { cellWidth: colW, halign: 'center' }
-      for (let i = 0; i < 4; i++) columnStyles[dateCols + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }
+      totals.forEach((_, i) => (columnStyles[dateCols + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }))
       // a big class gets tighter rows so the table and its signatures stay on one page; a longer one breaks early
       // enough for the signatures to follow the last rows, never alone on a page
       const rowCount = group.rows.length
@@ -408,28 +428,36 @@ function studentAttendance(ctx, d) {
       const cellPadding = rowCount > 24 ? 0.35 : rowCount > 16 ? 0.5 : 1
       autoTable(doc, {
         ...tableTheme(ctx, y),
-        margin: { ...tableTheme(ctx, y).margin, bottom: 46 },
+        margin: { ...tableTheme(ctx, y).margin, bottom: through ? 60 : 46 },
         styles: { ...tableTheme(ctx, y).styles, fontSize, cellPadding, halign: 'center' },
         headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 7 },
         // As wide as its columns, so a class with only a few sessions stays compact.
         tableWidth: 'wrap',
-        head: [['No', 'Nama Santri', ...group.columns, 'H', 'I', 'S', 'A']],
+        head: [['No', 'Nama Santri', ...group.columns, ...totals]],
         body: group.rows.map((row, index) => [index + 1, row.name, ...row.codes, ...row.totals]),
         columnStyles,
         didParseCell: (cell) => {
           if (cell.section !== 'body' || cell.column.index < 2 || cell.column.index >= dateCols + 2) return
           if (cell.cell.raw === 'A') cell.cell.styles.textColor = [198, 40, 40]
           if (cell.cell.raw === 'I' || cell.cell.raw === 'S') cell.cell.styles.textColor = [180, 110, 0]
+          if (cell.cell.raw === PROJECTED_CODE) cell.cell.styles.fillColor = GREY_FILL
+          if (['BC', 'NJ', 'NA', 'PV', '–'].includes(cell.cell.raw)) cell.cell.styles.textColor = GREY_TEXT
         },
       })
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(8.5)
-      doc.text('Keterangan: H = Hadir, I = Izin, S = Sakit, A = Alpa', 12, doc.lastAutoTable.finalY + 5)
-      signatures(ctx, doc.lastAutoTable.finalY + 10, {
+      y = doc.lastAutoTable.finalY + 5
+      doc.text(ATTENDANCE_LEGEND, 12, y)
+      if (through) {
+        doc.text(PRINT_LEGEND, 12, (y += 4.5))
+        doc.text(STUDENT_DAILY_LEGEND, 12, (y += 4.5))
+        doc.text(STUDENT_DASH_LEGEND, 12, (y += 4.5))
+      }
+      signatures(ctx, y + 5, {
         orientation: 'landscape',
         compact: true,
         left: { lines: ['Mengetahui,', `Kepala ${d.tpq.name}`], name: d.tpq.headName, sig: d.tpq.headSignature },
-        right: { lines: [`Sidoarjo, ${tanggalPanjang(d.batch.docDate)}`, 'Ustadz/ah,'], name: d.guru.name, sig: d.guru.signature },
+        right: group.continuation ? null : { lines: [`Sidoarjo, ${tanggalPanjang(d.batch.docDate)}`, 'Ustadz/ah,'], name: d.guru.name, sig: d.guru.signature },
       })
     }
   }
@@ -439,9 +467,10 @@ function studentAttendance(ctx, d) {
 
 // All receiving teachers x days of one month. Exported for the tests.
 // Columns are every date of the month; Saturdays/Sundays, holidays and days not yet held are greyed out.
-export function teacherMatrix(documents, monthIndex) {
+export function teacherMatrix(documents, monthIndex, through = '') {
   const base = documents[0].months[monthIndex]
-  const columns = base.days.map((day) => {
+  const totalCodes = through ? [...ATTENDANCE_TOTALS, PROJECTED_CODE] : ATTENDANCE_TOTALS
+  const columns = base.days.filter((day) => !through || day.date <= through).map((day) => {
     const p = parts(day.date)
     // the date only: weekday names do not fit 31 columns, and Saturdays/Sundays are already greyed out
     return { date: day.date, label: String(p.d), off: day.kind !== 'active', holidayName: day.kind === 'holiday' ? day.holidayName || 'Libur' : null }
@@ -451,40 +480,47 @@ export function teacherMatrix(documents, monthIndex) {
       const days = new Map(d.months[monthIndex].days.map((day) => [day.date, day]))
       const codes = columns.map((col) => {
         const day = days.get(col.date)
-        if (col.off || !day?.attendance) return ''
-        return TEACHER_CODE[day.attendance.status] || ''
+        if (!day || day.kind === 'holiday' || day.kind === 'weekend') return ''
+        if (col.off && !through) return ''
+        if (day.attendance) return TEACHER_CODE[day.attendance.status] || ''
+        if (through && day.kind === 'future' && (!d.guru.joined || day.date >= d.guru.joined)) return PROJECTED_CODE
+        return ''
       })
       const count = (code) => codes.filter((c) => c === code).length
-      return { name: d.guru.name, codes, totals: [count('H'), count('I'), count('S'), count('A')], signature: d.guru.signature || null }
+      return { name: d.guru.name, codes, totals: totalCodes.map(count), signature: d.guru.signature || null }
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'id'))
-  return { label: base.label, columns, rows }
+  return { label: base.label, columns, rows, totalCodes }
 }
 
 function institutionAttendance(ctx, documents) {
   const { doc, autoTable } = ctx
   const d = documents[0]
   const docDate = tanggalPanjang(d.batch.docDate)
+  const through = ctx.attendanceThrough
   d.months.forEach((_, monthIndex) => {
-    const { label, columns, rows } = teacherMatrix(documents, monthIndex)
+    const { label, columns, rows, totalCodes } = teacherMatrix(documents, monthIndex, through)
+    if (!columns.length) return
     let y = startPage(ctx, 'landscape')
-    y = titleBlock(ctx, y, 'DAFTAR HADIR GURU', [`Bulan ${label}   |   ${d.tpq.name}`])
+    const subtitles = [`Bulan ${label}   |   ${d.tpq.name}`]
+    if (through) subtitles.push(`Batas cetak daftar hadir: ${tanggalPanjang(through)}`)
+    y = titleBlock(ctx, y, 'DAFTAR HADIR GURU', subtitles)
     const nameW = 46
-    const totalsW = 4 * 8
+    const totalsW = totalCodes.length * 8
     const colW = Math.min(7, (pageSize(doc).w - 24 - 8 - nameW - totalsW - SIGNATURE_COLUMN) / columns.length)
     const columnStyles = { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: nameW, halign: 'left' } }
     columns.forEach((_, i) => (columnStyles[i + 2] = { cellWidth: colW, halign: 'center' }))
-    for (let i = 0; i < 4; i++) columnStyles[columns.length + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }
-    const signColumn = columns.length + 6
+    totalCodes.forEach((_, i) => (columnStyles[columns.length + 2 + i] = { cellWidth: 8, halign: 'center', fontStyle: 'bold' }))
+    const signColumn = columns.length + 2 + totalCodes.length
     columnStyles[signColumn] = { cellWidth: SIGNATURE_COLUMN }
     autoTable(doc, {
       ...tableTheme(ctx, y),
-      margin: { ...tableTheme(ctx, y).margin, bottom: 66 },
+      margin: { ...tableTheme(ctx, y).margin, bottom: through ? 72 : 66 },
       // many teachers: lower rows, so ten of them still share the page with the Kepala TPQ's signature
       styles: { ...tableTheme(ctx, y).styles, fontSize: 8, cellPadding: 0.8, halign: 'center', minCellHeight: rows.length > 10 ? 7 : rows.length > 7 ? 7.8 : 9 },
       headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 6.5 },
       tableWidth: 'wrap',
-      head: [['No', 'Nama Guru', ...columns.map((c) => c.label), 'H', 'I', 'S', 'A', 'Tanda Tangan']],
+      head: [['No', 'Nama Guru', ...columns.map((c) => c.label), ...totalCodes, 'Tanda Tangan']],
       body: rows.map((row, index) => [index + 1, row.name, ...row.codes, ...row.totals, '']),
       columnStyles,
       didDrawCell: (cell) => {
@@ -504,7 +540,8 @@ function institutionAttendance(ctx, documents) {
     y = doc.lastAutoTable.finalY + 5
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8.5)
-    doc.text('Keterangan: H = Hadir, I = Izin, S = Sakit, A = Alpa. Kolom abu-abu: Sabtu/Minggu, hari libur, atau hari yang belum berlangsung.', 12, y)
+    doc.text(`${ATTENDANCE_LEGEND}. Kolom abu-abu: Sabtu/Minggu, hari libur, atau hari yang belum berlangsung.`, 12, y)
+    if (through) doc.text(PRINT_LEGEND, 12, (y += 4.5))
     const holidays = columns.filter((c) => c.holidayName).map((c) => `${parts(c.date).d} ${MONTHS_SHORT[parts(c.date).m - 1]} (${c.holidayName})`)
     if (holidays.length) {
       const lines = doc.splitTextToSize(`Hari libur: ${holidays.join(', ')}`, pageSize(doc).w - 24)
@@ -520,13 +557,15 @@ function institutionAttendance(ctx, documents) {
 
 /* ---------------------------------------------------------------- 4. Jurnal Mengajar */
 
-// Rows of the journal from the start of the period, in date order, like the paper "Buku Jurnal & Berita Acara".
+// Reverse the dates for a newest-first journal while keeping each day's sessions in their original order.
 // The day number and date are printed on the first row of each day only. Exported for the tests.
-export function journalRows(d, limit = 60) {
+export function journalRows(d, limit = 60, journalOrder = 'oldest') {
   const rows = []
   let dayNo = 0
-  for (const month of d.months) {
-    for (const day of month.days) {
+  const months = journalOrder === 'newest' ? [...d.months].reverse() : d.months
+  for (const month of months) {
+    const days = journalOrder === 'newest' ? [...month.days].reverse() : month.days
+    for (const day of days) {
       const sessions = day.sessions || []
       if (!sessions.length) continue
       dayNo += 1
@@ -570,13 +609,56 @@ function taughtLevels(d) {
 
 const journalCover = (ctx, d) => teacherBookCover(ctx, d, [['BUKU', 31], ['JURNAL MENGAJAR', 27], ['& BERITA ACARA', 20]])
 
+function journalSessionCells(row) {
+  return [row.slot, row.level, row.total, row.present, row.absent, row.material, row.supporting, '']
+}
+
+function journalPageBodies(rows, heights, room) {
+  const days = []
+  rows.forEach((row, index) => {
+    if (row.no) days.push([])
+    days.at(-1).push({ row, height: heights[index] })
+  })
+  const pages = [[]]
+  let used = 0
+  const nextPage = () => {
+    pages.push([])
+    used = 0
+  }
+  for (const day of days) {
+    const dayHeight = day.reduce((sum, entry) => sum + entry.height, 0)
+    if (used && used + dayHeight > room) nextPage()
+    let part = []
+    const appendPart = () => {
+      const { no, date } = day[0].row
+      part.forEach(({ row }, index) => {
+        const label = index ? [] : [{ content: no, rowSpan: part.length }, { content: date, rowSpan: part.length }]
+        pages.at(-1).push([...label, ...journalSessionCells(row)])
+      })
+      part = []
+    }
+    for (const entry of day) {
+      if (used && used + entry.height > room) {
+        appendPart()
+        nextPage()
+      }
+      used += entry.height
+      part.push(entry)
+    }
+    appendPart()
+  }
+  return pages
+}
+
 function journalSheets(ctx, d) {
   const { doc, autoTable } = ctx
   const docDate = tanggalPanjang(d.batch.docDate)
-  const rows = journalRows(d)
-  const firstPage = doc.getNumberOfPages() + 1
-  const header = (y) =>
-    titleBlock(ctx, y, 'BUKU JURNAL & BERITA ACARA', [`Ustadz/ah: ${d.guru.name}   |   Periode ${d.batch.rangeLabel}`])
+  const rows = journalRows(d, 60, ctx.journalOrder)
+  const header = (y) => {
+    const subtitles = [`Ustadz/ah: ${d.guru.name}   |   Periode ${d.batch.rangeLabel}`]
+    if (!rows.length) subtitles.push('Tidak ada sesi mengajar pada periode ini')
+    return titleBlock(ctx, y, 'BUKU JURNAL & BERITA ACARA', subtitles)
+  }
 
   // Signatures at the foot of every sheet, like the paper book.
   const footerSignatures = () => {
@@ -595,56 +677,84 @@ function journalSheets(ctx, d) {
     doc.text(d.guru.name, w - 85, y + 24)
   }
 
-  const y = header(startPage(ctx, 'landscape'))
-  const theme = tableTheme(ctx, y)
-  autoTable(doc, {
-    ...theme,
-    // continuation sheets repeat the title, so the table starts at the same height on every sheet
-    margin: { ...theme.margin, top: y, bottom: 44 },
-    styles: { ...theme.styles, fontSize: 8, cellPadding: 1.3, minCellHeight: 9, valign: 'middle', lineColor: [150, 150, 150] },
-    headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', valign: 'middle', fontSize: 8 },
-    head: [
-      [
-        { content: 'No', rowSpan: 2 },
-        { content: 'Hari/Tgl', rowSpan: 2 },
-        { content: 'Gel', rowSpan: 2 },
-        { content: 'Kelas', rowSpan: 2 },
-        { content: 'Santri', colSpan: 3 },
-        { content: 'Materi Inti', rowSpan: 2 },
-        { content: 'Materi Penunjang', rowSpan: 2 },
-        { content: 'Tanda Tangan', rowSpan: 2 },
+  const tableOptions = (y) => {
+    const theme = tableTheme(ctx, y)
+    return {
+      ...theme,
+      margin: { ...theme.margin, top: y, bottom: 44 },
+      rowPageBreak: 'avoid',
+      styles: { ...theme.styles, fontSize: 8, cellPadding: 1.3, minCellHeight: 9, valign: 'middle', lineColor: [150, 150, 150] },
+      headStyles: { fillColor: GREEN, textColor: 255, fontStyle: 'bold', halign: 'center', valign: 'middle', fontSize: 8 },
+      head: [
+        [
+          { content: 'No', rowSpan: 2 },
+          { content: 'Hari/Tgl', rowSpan: 2 },
+          { content: 'Gel', rowSpan: 2 },
+          { content: 'Kelas', rowSpan: 2 },
+          { content: 'Santri', colSpan: 3 },
+          { content: 'Materi Inti', rowSpan: 2 },
+          { content: 'Materi Penunjang', rowSpan: 2 },
+          { content: 'Tanda Tangan', rowSpan: 2 },
+        ],
+        ['Jml', 'Masuk', 'Absen'],
       ],
-      ['Jml', 'Masuk', 'Absen'],
-    ],
-    body: rows.length
-      ? rows.map((r) => [r.no, r.date, r.slot, r.level, r.total, r.present, r.absent, r.material, r.supporting, ''])
-      : [[{ content: 'Tidak ada sesi mengajar pada periode ini', colSpan: 10, styles: { halign: 'center', textColor: GREY_TEXT } }]],
-    columnStyles: {
-      0: { cellWidth: 9, halign: 'center' },
-      1: { cellWidth: 28 },
-      2: { cellWidth: 15, halign: 'center' },
-      3: { cellWidth: 22, halign: 'center' },
-      4: { cellWidth: 11, halign: 'center' },
-      5: { cellWidth: 12, halign: 'center' },
-      6: { cellWidth: 12, halign: 'center' },
-      7: { cellWidth: 'auto' },
-      8: { cellWidth: 62 },
-      9: { cellWidth: 30 },
-    },
-    // the teacher signs every row of their own journal
-    didDrawCell: (cell) => {
-      if (cell.section !== 'body' || cell.column.index !== 9 || !rows.length) return
-      const { x, y: top, width, height } = cell.cell
-      drawSignature(doc, d.guru.signature, { x: x + 2, y: top + 0.8, w: width - 4, h: Math.min(height - 1.6, 11) })
-    },
-    didDrawPage: (data) => {
-      if (data.pageNumber > 1) header(drawKop(ctx))
-      footerSignatures()
-    },
-  })
+      columnStyles: {
+        0: { cellWidth: 9, halign: 'center' },
+        1: { cellWidth: 28 },
+        2: { cellWidth: 15, halign: 'center' },
+        3: { cellWidth: 22, halign: 'center' },
+        4: { cellWidth: 11, halign: 'center' },
+        5: { cellWidth: 12, halign: 'center' },
+        6: { cellWidth: 12, halign: 'center' },
+        7: { cellWidth: 'auto' },
+        8: { cellWidth: 62 },
+        9: { cellWidth: 30 },
+      },
+    }
+  }
 
-  // Only the first sheets go into the LPJ.
-  for (let page = doc.getNumberOfPages(); page >= firstPage + JOURNAL_SHEETS; page--) doc.deletePage(page)
+  let y = header(startPage(ctx, 'landscape'))
+  const options = tableOptions(y)
+  const firstPage = doc.getNumberOfPages()
+  let bodies = []
+  if (rows.length) {
+    // Measure the wrapped rows before adding row spans, which AutoTable cannot split across pages.
+    const measure = new ctx.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' })
+    let heights = []
+    let headHeight = 0
+    autoTable(measure, {
+      ...options,
+      body: rows.map((row) => [row.no, row.date, ...journalSessionCells(row)]),
+      willDrawPage: ({ table, pageNumber }) => {
+        if (pageNumber !== 1) return
+        heights = table.body.map((row) => row.height)
+        headHeight = table.getHeadHeight(table.columns)
+      },
+    })
+    const room = pageSize(doc).h - y - options.margin.bottom - headHeight - 1
+    bodies = journalPageBodies(rows, heights, room)
+  }
+
+  const lastPage = firstPage + JOURNAL_SHEETS - 1
+  for (let i = 0; doc.getNumberOfPages() <= lastPage; i++) {
+    const body = bodies[i]
+    autoTable(doc, {
+      ...tableOptions(y),
+      body: body || Array.from({ length: 8 }, () => Array(10).fill('')),
+      didDrawCell: (cell) => {
+        if (cell.section !== 'body' || cell.column.index !== 9 || !body) return
+        const { x, y: top, width, height } = cell.cell
+        drawSignature(doc, d.guru.signature, { x: x + 2, y: top + 0.8, w: width - 4, h: Math.min(height - 1.6, 11) })
+      },
+      didDrawPage: (data) => {
+        if (data.pageNumber > 1) header(drawKop(ctx))
+        footerSignatures()
+      },
+    })
+    if (doc.getNumberOfPages() >= lastPage) break
+    y = header(startPage(ctx, 'landscape'))
+  }
+  for (let page = doc.getNumberOfPages(); page > lastPage; page--) doc.deletePage(page)
 }
 
 function journal(ctx, d) {
@@ -677,11 +787,15 @@ function footer(ctx, d) {
  * scope 'lembaga' (default): the whole TPQ in the order of the official list; 'guru': one teacher's own part.
  * Returns { doc, sections: [{ key, title, guruId?, fromPage, toPage }] }.
  */
-export function renderLpj({ jsPDF, autoTable, kop = null, logo = null, documents, scope = 'lembaga' }) {
+export function renderLpj({
+  jsPDF, autoTable, kop = null, logo = null, documents, scope = 'lembaga',
+  attendanceThrough = '', attendanceData = null, journalOrder = 'oldest',
+}) {
   if (!documents?.length) throw new Error('Tidak ada data guru untuk LPJ')
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
   doc.setProperties({ title: 'LPJ Insentif Guru', creator: 'TPQ AMANAH' })
-  const ctx = { doc, autoTable, kop, logo, firstPageFree: true, coverPages: new Set(), pageLabels: {}, label: '' }
+  const printStudentTables = attendanceThrough ? buildStudentPrintTables(documents, attendanceThrough, attendanceData) : null
+  const ctx = { doc, jsPDF, autoTable, kop, logo, firstPageFree: true, coverPages: new Set(), pageLabels: {}, label: '', attendanceThrough, printStudentTables, journalOrder }
   const sections = []
   const part = (key, title, guruId, draw) => {
     ctx.label = title

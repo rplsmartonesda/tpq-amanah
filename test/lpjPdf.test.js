@@ -8,6 +8,7 @@ import autoTable from "jspdf-autotable";
 import { renderLpj, studentMatrix, teacherMatrix, journalRows, lpjFilename, tanggalPanjang, coverPeriod, schoolYear, JOURNAL_SHEETS } from "../src/utils/lpjPdf.js";
 import { parsePath, fitSignature } from "../src/utils/lpjSignature.js";
 import { signatureProblems } from "../src/utils/lpjChecklist.js";
+import { buildStudentPrintTables } from "../src/utils/lpjAttendancePrint.js";
 import { sampleLpjDocument } from "./fixtures/lpjDocument.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -124,6 +125,215 @@ test("one teacher: own cover, SPTJM, santri and journal; no TPQ teacher recap", 
   assert.equal(all.filter((t) => t === "DAFTAR HADIR SANTRI").length, 4, "2 months x (Jilid 6 + Jilid 5 badal)");
 });
 
+test("journal: newest recorded dates first, exactly three sheets even with little or no data", () => {
+  const d = sampleLpjDocument();
+  const { doc, sections } = renderLpj({ jsPDF, autoTable, documents: [d], journalOrder: "newest" });
+  const journal = sections.find((s) => s.key === "jurnal");
+  assert.equal(journal.toPage - journal.fromPage, JOURNAL_SHEETS);
+  assert.match(pageText(doc, journal.fromPage + 1), /12 Nov 2026/);
+  assert.ok(!doc.internal.pages.slice(journal.fromPage + 1).flat().join("\n").includes("(1 Okt 2026)"));
+
+  const original = d.months[1].days.find((day) => day.date === "2026-11-12");
+  for (const hasData of [false, true]) {
+    const sparse = { ...d, months: d.months.map((month) => ({
+      ...month,
+      days: month.days.map((day) => ({ ...day, sessions: hasData && day === original ? original.sessions : [] })),
+    })) };
+    const rendered = renderLpj({ jsPDF, autoTable, kop, documents: [sparse], journalOrder: "newest", scope: "guru" });
+    const section = rendered.sections.find((s) => s.key === "jurnal");
+    assert.equal(section.toPage - section.fromPage, JOURNAL_SHEETS);
+    for (let i = 1; i <= JOURNAL_SHEETS; i++) {
+      assert.match(pageText(rendered.doc, section.fromPage + i), /Materi Inti/);
+      assert.equal(pageText(rendered.doc, section.fromPage + i).includes("12 Nov 2026"), hasData && i === 1);
+    }
+  }
+});
+
+test("journal merges No and Hari/Tgl for all sessions in a day and repeats them on the next sheet when needed", () => {
+  const d = sampleLpjDocument();
+  const sessions = d.months[0].days[0].sessions;
+  for (const month of d.months) for (const day of month.days) day.sessions = [];
+  const addSessions = (index, count) => {
+    const day = d.months[0].days[index];
+    day.sessions = Array.from({ length: count }, (_, n) => ({
+      ...sessions[0], date: day.date, level: `Jilid ${n + 1}`,
+      material: index === 2 ? "Materi panjang ".repeat(15) : sessions[0].material,
+    }));
+  };
+  addSessions(0, 2);
+  addSessions(1, 3);
+  addSessions(2, 12);
+  const drawn = [];
+  const capture = (doc, options) => {
+    if (options.head?.[0]?.[1]?.content === "Hari/Tgl" && options.didDrawCell) {
+      const original = options.didDrawCell;
+      options.didDrawCell = (data) => {
+        if (data.section === "body" && data.column.index <= 1) {
+          drawn.push({
+            column: data.column.index, value: data.cell.text.join(" "), span: data.cell.rowSpan,
+            page: doc.getCurrentPageInfo().pageNumber,
+          });
+        }
+        original(data);
+      };
+    }
+    return autoTable(doc, options);
+  };
+  const { sections } = renderLpj({ jsPDF, autoTable: capture, kop, documents: [d], scope: "guru" });
+  const journal = sections.find((s) => s.key === "jurnal");
+  assert.equal(journal.toPage - journal.fromPage, JOURNAL_SHEETS);
+  for (const [day, span] of [[1, 2], [2, 3]]) {
+    const date = drawn.find((c) => c.column === 1 && c.value.includes(`, ${day} Okt 2026`));
+    assert.equal(date.span, span);
+    assert.ok(drawn.some((c) => c.column === 0 && c.value === String(day) && c.span === span && c.page === date.page));
+  }
+  const longDay = drawn.filter((c) => c.column === 1 && c.value.includes(", 3 Okt 2026"));
+  assert.ok(longDay.length >= 2, "the date is repeated when a full day cannot fit on one sheet");
+  assert.equal(new Set(longDay.map((c) => c.page)).size, longDay.length);
+});
+
+test("custom attendance cutoff uses actual marks, prints future H* separately and leaves KBM intact", () => {
+  const d = sampleLpjDocument();
+  d.guru.printClassIds = ["6"];
+  const month = d.months[1];
+  const findDay = (date) => month.days.find((day) => day.date === date);
+  findDay("2026-11-16").kind = "holiday";
+  findDay("2026-11-17").attendance = { status: "izin" };
+  const id = "s-Ahmad Fauzi";
+  const attendanceData = {
+    roster: [{ santriId: id, name: "Ahmad Fauzi", classId: "6" }],
+    presence: [
+      { santriId: id, name: "Ahmad Fauzi", classId: "6", date: "2026-11-11", slotId: "wave_1", status: "sakit" },
+      { santriId: id, name: "Ahmad Fauzi", classId: "6", date: "2026-11-17", slotId: "wave_1", status: "izin" },
+    ],
+  };
+  const through = "2026-11-17";
+  const original = JSON.stringify(d);
+  const getTable = () => buildStudentPrintTables([d], through, attendanceData).get(d.guru.id).find((table) => table.period === "2026-11");
+  const codeAt = (table, day) => table.rows[0].codes[table.columns.findIndex((column) => column.endsWith(`\n${day}`))];
+  const students = getTable();
+  assert.equal(codeAt(students, 11), "S", "standalone roll call without KBM");
+  assert.equal(codeAt(students, 13), "H*");
+  assert.equal(codeAt(students, 16), undefined, "holiday without actual rolls");
+  assert.equal(codeAt(students, 17), "I", "recorded leave wins on a future day");
+  assert.equal(students.columns.at(-1), "Sel\n17");
+  const teacher = teacherMatrix([d], 1, through);
+  assert.equal(teacher.columns.at(-1).date, through);
+  assert.equal(teacher.rows[0].codes[10], "", "missing past attendance stays blank");
+  assert.equal(teacher.rows[0].codes[12], "H*");
+  assert.equal(teacher.rows[0].codes[13], "", "weekend");
+  assert.equal(teacher.rows[0].codes[15], "", "holiday");
+  assert.equal(teacher.rows[0].codes[16], "I");
+  assert.equal(teacher.rows[0].totals[4], 1);
+
+  const { doc, sections } = renderLpj({ jsPDF, autoTable, documents: [d], attendanceThrough: through, attendanceData });
+  for (const kind of ["santri", "guru"]) {
+    const section = sections.find((s) => s.key === kind);
+    const pages = doc.internal.pages.slice(section.fromPage + 1, section.toPage + 1).flat().join("\n");
+    assert.match(pages, /Batas cetak daftar hadir: 17 November 2026/);
+    assert.match(pages, /H\* = Hadir sementara/);
+  }
+  const journal = sections.find((s) => s.key === "jurnal");
+  assert.doesNotMatch(doc.internal.pages.slice(journal.fromPage + 1).flat().join("\n"), /Hadir sementara/);
+  assert.equal(JSON.stringify(d), original, "the exported attendance cannot mutate the original attendance or journal");
+
+  const later = findDay("2026-11-13");
+  later.kind = "active";
+  later.attendance = { status: "sakit" };
+  attendanceData.presence.push({ santriId: id, name: "Ahmad Fauzi", classId: "6", date: later.date, slotId: "wave_1", status: "hadir" });
+  assert.equal(codeAt(getTable(), 13), "H");
+  assert.equal(teacherMatrix([d], 1, through).rows[0].codes[12], "S");
+});
+
+test("daily PDF follows promotions and counts attendance across outside teachers and slots once", () => {
+  const d = sampleLpjDocument();
+  d.guru.printClassIds = ["4"];
+  for (const month of d.months) for (const day of month.days) day.sessions = [];
+  const id = "nisa";
+  const mark = (day, classId, status, slotId = "wave_1", santriId = id) =>
+    ({ santriId, name: santriId === id ? "Nisa" : "Santri Lain", date: `2026-11-${day}`, classId, status, slotId });
+  const through = "2026-11-20";
+  const attendanceData = {
+    roster: [{ santriId: id, name: "Nisa", classId: "5" }],
+    history: [{ santriId: id, date: "2026-11-09", at: 1, from: "4", to: "5" }],
+    presence: [
+      mark("02", "4", "hadir", "wave_2"),
+      mark("03", "4", "sakit"),
+      mark("09", "5", "hadir"), mark("09", "5", "hadir", "wave_2"),
+      mark("10", "5", "izin"), mark("10", "5", "sakit", "wave_2"),
+      mark("09", "5", "hadir", "wave_1", "unrelated"),
+    ],
+    kbm: [mark("02", "4", "alfa"), mark("03", "4", "hadir"), mark("05", "5", "hadir", "wave_2"), mark("12", "5", "hadir", "wave_2")],
+    kept: [mark("06", "4")],
+  };
+  const lookup = (table, date) => table.rows[0].codes[table.columns.findIndex((column) => column.endsWith(`\n${date}`))];
+  const [original, next] = buildStudentPrintTables([d], through, attendanceData).get(d.guru.id);
+  assert.equal(original.level, "Jilid 4");
+  assert.equal(lookup(original, 2), "H", "actual attendance in the other slot counts");
+  assert.equal(lookup(original, 3), "S", "roll call overrides a stale KBM mark for the same slot");
+  assert.equal(lookup(original, 4), "BC");
+  assert.equal(lookup(original, 5), "H", "attending a KBM in another class does not bring the official promotion forward");
+  assert.equal(lookup(original, 6), "–", "deliberate blank is preserved");
+  assert.equal(lookup(original, 9), "NJ");
+  assert.equal(next.continuation, true);
+  assert.equal(next.level, "Jilid 5");
+  assert.equal(lookup(next, 9), "H");
+  assert.equal(lookup(next, 10), "PV");
+  assert.equal(lookup(next, 12), "H", "KBM from a teacher outside the export still counts");
+  assert.equal(next.rows[0].totals[0], 2, "two slots on one day still count as one H");
+  assert.deepEqual(next.rows.map((r) => r.name), ["Nisa"]);
+  const { doc } = renderLpj({ jsPDF, autoTable, kop, documents: [d], attendanceThrough: through, attendanceData });
+  assert.match(doc.internal.pages.flat().join("\n"), /KELANJUTAN ABSENSI SANTRI/);
+
+  const d2 = second();
+  d2.guru.printClassIds = ["5"];
+  for (const month of d2.months) for (const day of month.days) day.sessions = [];
+  const across = buildStudentPrintTables([d, d2], through, attendanceData);
+  assert.ok(across.get(d.guru.id).every((table) => !table.continuation));
+  assert.ok(across.get(d2.guru.id).some((table) => table.level === "Jilid 5" && table.rows.some((r) => r.name === "Nisa")));
+  d2.guru.printClassIds = ["6"];
+  d2.guru.printClassSource = "admin";
+  d2.months[1].days[11].sessions.push({ levelKey: "5" });
+  const outsideAssignment = buildStudentPrintTables([d, d2], through, attendanceData);
+  assert.ok(outsideAssignment.get(d.guru.id).some((table) => table.continuation), "occasional KBM does not replace assigned class ownership");
+
+  const inferred = buildStudentPrintTables([d], through, { ...attendanceData, history: [] }).get(d.guru.id)[0];
+  assert.equal(lookup(inferred, 4), "PV", "older data cannot establish when the grade changed");
+});
+
+test("daily attendance preserves historical marks and labels inactive students without repeated PV", () => {
+  const d = sampleLpjDocument();
+  d.guru.printClassIds = ["6"];
+  const through = "2026-11-18";
+  const mark = (santriId, date) => ({ santriId, date, name: santriId, classId: "6", status: "hadir", slotId: "wave_2" });
+  const attendanceData = {
+    roster: [],
+    presence: [
+      mark("Abyan", "2026-11-02"), mark("Abyan", "2026-11-03"),
+      mark("Santri B", "2026-11-02"), mark("Santri B", "2026-11-04"),
+      mark("Santri C", "2026-11-02"),
+    ],
+    inactiveStudents: [
+      { santriId: "Abyan", classId: "6", lastDate: "", inactiveDate: "" },
+      { santriId: "Santri B", classId: "6", lastDate: "2026-11-03", inactiveDate: "2026-11-10" },
+      { santriId: "Santri C", classId: "6", lastDate: "", inactiveDate: "2026-11-05" },
+    ],
+  };
+  const table = buildStudentPrintTables([d], through, attendanceData).get(d.guru.id).find((t) => t.period === "2026-11");
+  const [abyan, b, c] = table.rows;
+  const at = (row, date) => row.codes[table.columns.findIndex((column) => column.endsWith(`\n${date}`))];
+  assert.equal(abyan.name, "Abyan (Nonaktif)");
+  assert.deepEqual(abyan.codes.slice(0, 3), ["H", "H", "–"]);
+  assert.equal(at(b, 4), "H", "a recorded mark takes precedence over the nonactive date");
+  assert.equal(at(b, 5), "NA", "lastDate takes precedence over the later administrative date");
+  assert.equal(at(c, 4), "BC", "missing data before the administrative date");
+  assert.equal(at(c, 5), "NA");
+  assert.equal(at(c, 18), "NA");
+  for (const row of table.rows) {
+    assert.ok(!row.codes.some((code) => code === "PV" || code === "H*"));
+  }
+});
+
 test("SPTJM follows the official wording, the teacher's data and has a materai box", () => {
   const { doc, sections } = renderLpj({ jsPDF, autoTable, kop, documents: [sampleLpjDocument()], scope: "guru" });
   const text = pageText(doc, sections.find((s) => s.key === "sptjm").fromPage);
@@ -216,7 +426,7 @@ test("LPJ Insentif page: admin-only, one-click export and reminders", () => {
   assert.ok(view.includes("[3, 6, 12]"), "quick 3 / 6 / 12 month choices");
   assert.ok(view.includes("api.get(`/lpj/${selected.value.id}/readiness`"), "readiness per teacher");
   assert.ok(view.includes("api.post(`/lpj/${selected.value.id}/remind`"), "reminders from the admin");
-  assert.ok(view.includes("renderLpj({ jsPDF, autoTable, kop, logo, documents, scope })"), "one PDF for the TPQ or one teacher");
+  assert.match(view, /renderLpj\(\{\s*jsPDF, autoTable, kop, logo, documents, scope,\s*attendanceThrough: through, attendanceData: attendance\?\.data, journalOrder: order/, "export options reach the PDF for either scope");
   assert.ok(view.includes("exportPdf(readiness.gurus.map((g) => g.id), 'lembaga')"), "the main button builds the TPQ document");
   assert.ok(view.includes("exportPdf([g.id], 'guru')"), "per-teacher export");
   assert.ok(view.includes("fetchImage('/kop-surat-pdf.jpg')"), "kop surat on every page");

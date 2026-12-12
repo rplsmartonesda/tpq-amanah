@@ -81,6 +81,36 @@
           <p class="hint">Dipakai di daftar hadir dan jurnal mengajar. SPTJM sengaja dikosongkan: ditandatangani basah di atas materai.</p>
         </section>
 
+        <section class="card" aria-labelledby="print-title">
+          <h2 id="print-title">Pengaturan cetak LPJ</h2>
+          <fieldset class="print-options" :disabled="!!exporting">
+            <div class="row">
+              <label class="field">
+                <span>Batas daftar hadir santri dan guru</span>
+                <select v-model="attendanceMode" class="input">
+                  <option value="default">Format saat ini (per sesi)</option>
+                  <option value="custom">Tentukan tanggal cetak</option>
+                </select>
+              </label>
+              <label v-if="attendanceMode === 'custom'" class="field">
+                <span>Cetak sampai tanggal</span>
+                <input v-model="attendanceThrough" type="date" class="input" :min="attendanceBounds.min" :max="attendanceBounds.max"
+                  :aria-invalid="!printDateValid" aria-describedby="print-date-hint" required />
+              </label>
+              <label class="field">
+                <span>Urutan jurnal mengajar</span>
+                <select v-model="journalOrder" class="input">
+                  <option value="oldest">Mulai dari awal periode</option>
+                  <option value="newest">Mulai dari akhir periode</option>
+                </select>
+              </label>
+            </div>
+            <p v-if="attendanceMode === 'custom'" id="print-date-hint" class="hint">
+              Pilih tanggal dalam periode LPJ. Absensi santri direkap per hari dari semua guru dan mengikuti riwayat jilid. Hari belajar mendatang dicetak sebagai H* (hadir sementara), dengan total terpisah.
+            </p>
+          </fieldset>
+        </section>
+
         <section class="card summary">
           <div class="summary-text">
             <strong class="big">{{ readiness.readyCount }} / {{ readiness.gurus.length }}</strong>
@@ -90,14 +120,14 @@
             <button type="button" class="btn btn-ghost" :disabled="!remindable.length || reminding" @click="remind(remindable.map((g) => g.id))">
               {{ reminding ? 'Mengirim...' : `Kirim pengingat WA (${remindable.length})` }}
             </button>
-            <button type="button" class="btn btn-primary" :disabled="!!exporting || !readiness.gurus.length" @click="exportPdf(readiness.gurus.map((g) => g.id), 'lembaga')">
+            <button type="button" class="btn btn-primary" :disabled="!!exporting || !readiness.gurus.length || !printDateValid" @click="exportPdf(readiness.gurus.map((g) => g.id), 'lembaga')">
               Export PDF LPJ lembaga
             </button>
           </div>
           <p v-if="exporting" class="progress" role="status">{{ exporting }}</p>
           <p v-if="!exporting" class="hint">
             Isi PDF lembaga: Cover, 1. SPTJM tiap guru (ada kotak materai 10.000), 2. Daftar hadir santri tiap guru,
-            3. Daftar hadir guru (satu rekap TPQ), 4. Jurnal mengajar tiap guru ({{ JOURNAL_SHEETS }} lembar awal periode).
+            3. Daftar hadir guru (satu rekap TPQ), 4. Jurnal mengajar tiap guru ({{ JOURNAL_SHEETS }} lembar isi).
             Bagian 2–4 diawali cover masing-masing.
           </p>
           <p v-if="notReady.length && !exporting" class="hint">PDF tetap bisa di-export walau belum lengkap; bagian yang kosong tercetak apa adanya.</p>
@@ -117,7 +147,7 @@
                   @click="remind([g.id])">
                   Kirim pengingat
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" :disabled="!!exporting" title="SPTJM, daftar hadir santri, dan jurnal guru ini saja" @click="exportPdf([g.id], 'guru')">Export PDF</button>
+                <button type="button" class="btn btn-ghost btn-sm" :disabled="!!exporting || !printDateValid" title="SPTJM, daftar hadir santri, dan jurnal guru ini saja" @click="exportPdf([g.id], 'guru')">Export PDF</button>
               </div>
             </div>
 
@@ -227,6 +257,7 @@ import PageSkeleton from '@/components/PageSkeleton.vue'
 import { useToast, useConfirm } from '@/composables/useToast'
 import { loadPdfLibs } from '@/utils/pdf'
 import { renderLpj, lpjFilename, JOURNAL_SHEETS } from '@/utils/lpjPdf'
+import { lpjAttendanceDateBounds } from '@/utils/lpjAttendancePrint'
 import { signatureProblems } from '@/utils/lpjChecklist'
 import { useDialog } from '@/composables/useDialog'
 
@@ -252,9 +283,19 @@ const readiness = ref(null)
 const readinessLoading = ref(false)
 const reminding = ref(false)
 const exporting = ref('')
+const attendanceMode = ref('default')
+const attendanceThrough = ref('')
+const journalOrder = ref('oldest')
 const editing = ref(false)
 const savingEdit = ref(false)
 const editForm = ref({ title: '', docDate: '', guruIds: [] })
+const attendanceBounds = computed(() => selected.value && lpjAttendanceDateBounds(selected.value))
+const printDateValid = computed(() => {
+  if (attendanceMode.value !== 'custom') return true
+  const date = attendanceThrough.value
+  const bounds = attendanceBounds.value
+  return Boolean(bounds && date >= bounds.min && date <= bounds.max)
+})
 
 const shiftMonth = (period, delta) => {
   const [y, m] = period.split('-').map(Number)
@@ -380,6 +421,9 @@ const loadReadiness = async () => {
 
 const openBatch = (batch) => {
   selected.value = batch
+  attendanceMode.value = 'default'
+  attendanceThrough.value = lpjAttendanceDateBounds(batch).max
+  journalOrder.value = 'oldest'
   editing.value = false
   editForm.value = { title: batch.title, docDate: batch.docDate, guruIds: [...batch.guruIds] }
   readiness.value = null
@@ -485,16 +529,25 @@ const fetchImage = (url) => {
 // Fetches each teacher's data one by one (small responses), then builds one PDF in the browser.
 // scope 'lembaga': the whole TPQ in the order of the official list; 'guru': one teacher's own part.
 const exportPdf = async (guruIds, scope = 'lembaga') => {
-  if (exporting.value || !guruIds.length) return
+  if (exporting.value || !guruIds.length || !printDateValid.value) return
   const batch = selected.value
+  const through = attendanceMode.value === 'custom' ? attendanceThrough.value : ''
+  const order = journalOrder.value
   exporting.value = 'Menyiapkan...'
   try {
-    const [{ jsPDF, autoTable }, kop, logo] = await Promise.all([loadPdfLibs(), fetchImage('/kop-surat-pdf.jpg'), fetchImage('/logo-cover.png')])
+    const [{ jsPDF, autoTable }, kop, logo, attendance] = await Promise.all([
+      loadPdfLibs(), fetchImage('/kop-surat-pdf.jpg'), fetchImage('/logo-cover.png'),
+      through ? api.get(`/lpj/${batch.id}/attendance-print`, { params: { through }, cache: false, timeout: 60000 }) : null,
+    ])
     const documents = []
     for (const [index, id] of guruIds.entries()) {
       const name = readiness.value?.gurus.find((g) => g.id === id)?.name || id
       exporting.value = `Mengambil data ${index + 1} dari ${guruIds.length}: ${name}...`
-      const { data } = await api.get(`/lpj/${batch.id}/teachers/${id}/document`, { timeout: 60000 })
+      const { data } = await api.get(`/lpj/${batch.id}/teachers/${id}/document`, {
+        params: through ? { printAttendance: '1' } : undefined,
+        cache: false,
+        timeout: 60000,
+      })
       documents.push(data)
     }
     // checked on the data about to be printed, not on what the page loaded earlier
@@ -516,7 +569,10 @@ const exportPdf = async (guruIds, scope = 'lembaga') => {
     }
     exporting.value = 'Menyusun PDF...'
     await new Promise((r) => setTimeout(r, 30))
-    const { doc } = renderLpj({ jsPDF, autoTable, kop, logo, documents, scope })
+    const { doc } = renderLpj({
+      jsPDF, autoTable, kop, logo, documents, scope,
+      attendanceThrough: through, attendanceData: attendance?.data, journalOrder: order,
+    })
     const filename = lpjFilename(batch, scope === 'guru' ? documents[0].guru.displayName || documents[0].guru.name : null)
     doc.save(filename)
     success(`${filename} diunduh (${doc.getNumberOfPages()} halaman).`)
@@ -569,6 +625,13 @@ onMounted(loadAll)
   margin: 0 0 6px;
   font-size: 1.12rem;
   color: var(--primary-dark);
+}
+
+.print-options {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  min-width: 0;
 }
 
 .sign-card {
