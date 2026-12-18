@@ -10,6 +10,7 @@ import {
   santriFilename,
 } from "../src/utils/excelExports.js";
 import { safeSheetName } from "../src/utils/excel.js";
+import { customHolidayDates, customHolidayPeriodsForMonth } from '../src/utils/customHolidayDates.js';
 
 // Write to a real .xlsx buffer and read it back, exactly what a user's Excel will see.
 const roundTrip = async (workbook) => {
@@ -20,6 +21,25 @@ const roundTrip = async (workbook) => {
   return loaded;
 };
 const fill = (cell) => cell.fill?.fgColor?.argb;
+
+test('a cross-year holiday shows monthly and complete calendar-day counts without changing effective days', async () => {
+  const holidays = customHolidayDates('2026-12-21', '2027-01-05').map((date) => ({ date, name: 'Libur Akhir Tahun' }));
+  assert.equal(holidays.length, 16);
+  for (const [period, monthDays, effectiveDays] of [['2026-12', 11, 14], ['2027-01', 5, 18]]) {
+    const workbook = await roundTrip(buildAttendanceWorkbook(ExcelJS, {
+      period,
+      teachers: [],
+      records: [],
+      holidays: holidays.filter(({ date }) => date.startsWith(period)),
+      customHolidayPeriods: customHolidayPeriodsForMonth(holidays, period),
+    }));
+    const lines = workbook.getWorksheet('Rekap').getColumn(2).values.join('\n');
+    assert.match(lines, new RegExp(`Libur Akhir Tahun.*\\(${monthDays} hari kalender\\)`));
+    assert.match(lines, /Rentang lengkap 21 Desember 2026 s\/d 5 Januari 2027 \(16 hari kalender\)/);
+    const effectiveRow = workbook.getWorksheet('Rekap').getColumn(2).values.indexOf('Total hari efektif');
+    assert.equal(workbook.getWorksheet('Rekap').getCell(effectiveRow, 3).value, `${effectiveDays} hari`);
+  }
+});
 
 test("file names carry the date or period, and mark filtered exports", () => {
   const date = new Date("2026-11-11T05:00:00Z");

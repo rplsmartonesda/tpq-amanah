@@ -176,7 +176,7 @@ const ATTENDANCE_CODES = {
 
 // teachers: [{ id, name, hadirCount, tidakHadirCount }]  records: [{ guruId, date: 'YYYY-MM-DD', status }]
 // holidays: [{ date: 'YYYY-MM-DD', name }]   (national + custom, as shown on the page)
-export function buildAttendanceWorkbook(ExcelJS, { period, teachers, records, holidays = [], dailyRate = 10000, exportedAt = new Date() }) {
+export function buildAttendanceWorkbook(ExcelJS, { period, teachers, records, holidays = [], customHolidayPeriods = [], dailyRate = 10000, exportedAt = new Date() }) {
   const [year, month] = period.split('-').map(Number)
   const monthLabel = `${MONTHS[month - 1]} ${year}`
   const dates = monthDatesOf(period)
@@ -216,6 +216,26 @@ export function buildAttendanceWorkbook(ExcelJS, { period, teachers, records, ho
   put('Total gaji', totalHadir * dailyRate, '"Rp" #,##0')
   put('Total hari efektif', `${effectiveDays} hari`)
   put('Potensi gaji maksimal per guru', effectiveDays * dailyRate, '"Rp" #,##0')
+  if (customHolidayPeriods.length > 0) {
+    row += 1
+    sheet.getCell(row, 2).value = 'Hari libur tambahan bulan ini'
+    sheet.getCell(row, 2).font = { bold: true }
+    row += 1
+    for (const holiday of customHolidayPeriods) {
+      const lines = [`${holiday.name} | ${holiday.monthRange} (${holiday.monthDays} hari kalender)`]
+      if (holiday.fullDays > holiday.monthDays) {
+        lines.push(`Rentang lengkap ${holiday.fullRange} (${holiday.fullDays} hari kalender)`)
+      }
+      for (const line of lines) {
+        sheet.mergeCells(row, 2, row, 5)
+        const cell = sheet.getCell(row, 2)
+        cell.value = line
+        cell.alignment = { wrapText: true, vertical: 'middle' }
+        sheet.getRow(row).height = Math.max(18, Math.ceil(line.length / 70) * 15)
+        row += 1
+      }
+    }
+  }
   if (holidayByDate.size > 0) {
     row += 1
     sheet.getCell(row, 2).value = 'Hari libur bulan ini'

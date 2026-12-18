@@ -668,21 +668,21 @@
         <div class="holiday-form">
           <h4>Tambah Hari Libur</h4>
           <div class="form-group">
-            <label class="form-label">Tanggal Mulai</label>
-            <input v-model="holidayForm.startDate" type="date" class="form-input" :min="holidayMinDate"
-              :max="holidayMaxDate" />
+            <label for="holiday-start" class="form-label">Tanggal Mulai</label>
+            <input id="holiday-start" v-model="holidayForm.startDate" type="date" class="form-input" />
           </div>
           <div class="form-group">
-            <label class="form-label">Tanggal Selesai (opsional, untuk range)</label>
-            <input v-model="holidayForm.endDate" type="date" class="form-input" :min="holidayMinDate"
-              :max="holidayMaxDate" />
+            <label for="holiday-end" class="form-label">Tanggal Selesai (opsional)</label>
+            <input id="holiday-end" v-model="holidayForm.endDate" type="date" class="form-input" :min="holidayForm.startDate || undefined" />
           </div>
           <div class="form-group">
-            <label class="form-label">Keterangan Libur</label>
-            <input v-model="holidayForm.name" type="text" class="form-input"
+            <label for="holiday-name" class="form-label">Keterangan Libur</label>
+            <input id="holiday-name" v-model="holidayForm.name" type="text" class="form-input"
               placeholder="Contoh: Libur Semester Genap, Cuti Bersama Idul Fitri" />
           </div>
-          <button class="btn btn-primary" @click="saveHoliday" :disabled="savingHoliday" style="width: 100%">
+          <p v-if="holidayDates.length" class="text-muted" aria-live="polite">{{ holidayRangeLabel }} ({{ holidayDates.length }} hari kalender)</p>
+          <p v-else-if="holidayForm.startDate && holidayForm.endDate" class="text-muted" aria-live="polite">Tanggal selesai harus sama atau setelah tanggal mulai. Maksimal 366 hari kalender.</p>
+          <button class="btn btn-primary" @click="saveHoliday" :disabled="savingHoliday || !holidayDates.length || !holidayForm.name.trim()" style="width: 100%">
             {{ savingHoliday ? 'Menyimpan…' : 'Tambah hari libur' }}
           </button>
         </div>
@@ -888,6 +888,7 @@ import {
 import { loadPdfLibs } from "@/utils/pdf";
 import { loadExcelLib, downloadWorkbook } from "@/utils/excel";
 import { buildAttendanceWorkbook, attendanceFilename } from "@/utils/excelExports";
+import { customHolidayDates, customHolidayPeriodsForMonth, formatCustomHolidayRange } from "@/utils/customHolidayDates";
 import { prefetchWhenIdle } from "@/utils/prefetch";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import LineIcon from "@/components/LineIcon.vue";
@@ -1510,7 +1511,7 @@ const fetchData = async () => {
       fetchHolidays(year),
       api.get("/users?role=guru"),
       api.get("/attendance", { params: { month, year } }),
-      // Custom and dismissed holidays for the selected month
+      // The custom holidays also supply the full range for cross-month exports.
       fetchCustomHolidays(),
       fetchDismissedHolidays(),
     ]);
@@ -1826,50 +1827,31 @@ const exportToPDF = async () => {
     );
 
     // Custom holidays section in PDF (grouped by date range)
-    const customHolidaysInMonth = customHolidaysForMonth.value;
+    const customHolidayPeriods = customHolidayPeriodsForMonth(customHolidays.value, selectedMonth.value);
     let yOffset = finalY + 28;
-    if (customHolidaysInMonth.length > 0) {
+    const addReportLine = (line) => {
+      const lines = doc.splitTextToSize(line, doc.internal.pageSize.getWidth() - 28);
+      for (const text of lines) {
+        if (yOffset > doc.internal.pageSize.getHeight() - 14) {
+          doc.addPage();
+          yOffset = 18;
+        }
+        doc.text(text, 14, yOffset);
+        yOffset += 4.5;
+      }
+    };
+    if (customHolidayPeriods.length > 0) {
       doc.setFontSize(10);
       doc.setFont("helvetica", "bold");
-      doc.text(`Hari Libur Tambahan:`, 14, yOffset);
-      yOffset += 5;
+      addReportLine('Hari Libur Tambahan Bulan Ini');
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
 
-      // Group consecutive holidays with the same name into ranges
-      const sorted = [...customHolidaysInMonth].sort((a, b) => a.date.localeCompare(b.date));
-      const groups = [];
-      let currentGroup = null;
-
-      for (const h of sorted) {
-        const hDate = new Date(h.date + 'T00:00:00');
-        if (currentGroup && currentGroup.name === h.name) {
-          // Check if consecutive (difference of 1 day from last date in group)
-          const lastDate = currentGroup.endDate;
-          const diffDays = Math.round((hDate - lastDate) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 1) {
-            currentGroup.endDate = hDate;
-            currentGroup.count++;
-            continue;
-          }
+      for (const period of customHolidayPeriods) {
+        addReportLine(`  - ${period.monthRange} | ${period.name} (${period.monthDays} hari kalender)`);
+        if (period.fullDays > period.monthDays) {
+          addReportLine(`    Rentang lengkap ${period.fullRange} (${period.fullDays} hari kalender)`);
         }
-        // Start a new group
-        currentGroup = { name: h.name, startDate: hDate, endDate: hDate, count: 1 };
-        groups.push(currentGroup);
-      }
-
-      for (const g of groups) {
-        const formatOpts = { day: 'numeric', month: 'long', year: 'numeric' };
-        if (g.count === 1) {
-          const dayName = g.startDate.toLocaleDateString('id-ID', { weekday: 'long' });
-          const dateStr = g.startDate.toLocaleDateString('id-ID', formatOpts);
-          doc.text(`  - ${dayName}, ${dateStr}: ${g.name}`, 14, yOffset);
-        } else {
-          const startStr = g.startDate.toLocaleDateString('id-ID', formatOpts);
-          const endStr = g.endDate.toLocaleDateString('id-ID', formatOpts);
-          doc.text(`  - ${startStr} s/d ${endStr}: ${g.name} (${g.count} hari)`, 14, yOffset);
-        }
-        yOffset += 4.5;
       }
       yOffset += 3;
     }
@@ -1878,10 +1860,8 @@ const exportToPDF = async () => {
     const now = new Date();
     doc.setFontSize(9);
     doc.setFont("helvetica", "italic");
-    doc.text(
+    addReportLine(
       `Dicetak pada: ${now.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}`,
-      14,
-      yOffset,
     );
 
     // Generate filename
@@ -1935,6 +1915,7 @@ const exportToExcel = async () => {
         date: `${period}-${String(h.date).padStart(2, "0")}`,
         name: h.name,
       })),
+      customHolidayPeriods: customHolidayPeriodsForMonth(customHolidays.value, period),
       exportedAt: new Date(),
     });
 
@@ -1989,9 +1970,7 @@ const saveAttendance = async () => {
 // Custom holiday CRUD functions
 const fetchCustomHolidays = async () => {
   try {
-    const { data } = await api.get('/holidays', {
-      params: { month: currentMonth.value + 1, year: currentYear.value }
-    });
+    const { data } = await api.get('/holidays', { cache: false });
     customHolidays.value = data;
     updateMonthHolidays();
   } catch (e) {
@@ -2061,18 +2040,13 @@ const closeHolidayModal = () => {
   showHolidayModal.value = false;
 };
 
-// Computed for holiday modal date limits
-const holidayMinDate = computed(() => {
-  const m = String(currentMonth.value + 1).padStart(2, '0');
-  const y = currentYear.value;
-  return `${y}-${m}-01`;
+const holidayDates = computed(() => {
+  const { startDate, endDate } = holidayForm.value;
+  return customHolidayDates(startDate, endDate || startDate);
 });
-
-const holidayMaxDate = computed(() => {
-  const m = String(currentMonth.value + 1).padStart(2, '0');
-  const y = currentYear.value;
-  const lastDay = new Date(y, currentMonth.value + 1, 0).getDate();
-  return `${y}-${m}-${lastDay}`;
+const holidayRangeLabel = computed(() => {
+  const dates = holidayDates.value;
+  return dates.length ? formatCustomHolidayRange(dates[0], dates.at(-1)) : '';
 });
 
 const formatHolidayDate = (dateStr) => {
@@ -2090,43 +2064,26 @@ const saveHoliday = async () => {
     warning('Keterangan libur wajib diisi');
     return;
   }
-  if (!holidayForm.value.startDate) {
-    warning('Tanggal mulai wajib diisi');
-    return;
-  }
+  const dates = holidayDates.value;
+  if (!dates.length || savingHoliday.value) return;
 
   savingHoliday.value = true;
   try {
-    // Generate date array from start to end
-    const dates = [];
-    const start = new Date(holidayForm.value.startDate + 'T00:00:00');
-    const end = holidayForm.value.endDate
-      ? new Date(holidayForm.value.endDate + 'T00:00:00')
-      : start;
-
-    if (end < start) {
-      warning('Tanggal selesai harus setelah tanggal mulai');
-      savingHoliday.value = false;
-      return;
-    }
-
-    const current = new Date(start);
-    while (current <= end) {
-      const yyyy = current.getFullYear();
-      const mm = String(current.getMonth() + 1).padStart(2, '0');
-      const dd = String(current.getDate()).padStart(2, '0');
-      dates.push(`${yyyy}-${mm}-${dd}`);
-      current.setDate(current.getDate() + 1);
-    }
-
-    await api.post('/holidays', {
+    const { data } = await api.post('/holidays', {
       dates,
       name: holidayForm.value.name.trim(),
     });
 
-    success(`Berhasil menambahkan ${dates.length} hari libur`);
-    holidayForm.value = { startDate: '', endDate: '', name: '' };
     await fetchCustomHolidays();
+    if (data.results.skipped > 0) {
+      const dates = data.results.skippedDates || [];
+      const listed = dates.slice(0, 5).map(formatHolidayDate).join(', ');
+      const skipped = dates.length > 5 ? `${listed}, dan ${dates.length - 5} lainnya` : listed;
+      warning(`${data.results.created} hari disimpan. ${data.results.skipped} tanggal sudah terdaftar${skipped ? ` (${skipped})` : ''}.`);
+    } else {
+      success(data.message);
+    }
+    holidayForm.value = { startDate: '', endDate: '', name: '' };
   } catch (e) {
     console.error('Save holiday error:', e);
     showError(e.response?.data?.error || 'Gagal menambahkan hari libur');
