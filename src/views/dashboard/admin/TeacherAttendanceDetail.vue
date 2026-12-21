@@ -162,10 +162,11 @@
             <div class="edit-status-buttons">
               <button class="status-btn-small hadir" :class="{ active: editForm.status === 'hadir', 'is-closed': !!hadirBlock }"
                 :disabled="!!hadirBlock" @click="editForm.status = 'hadir'">✓ Hadir</button>
-              <button class="status-btn-small tidak" :class="{ active: editForm.status === 'tidak_hadir' }"
+              <button v-if="!attendanceHolidayPending && !attendanceHoliday" class="status-btn-small tidak" :class="{ active: editForm.status === 'tidak_hadir' }"
                 @click="editForm.status = 'tidak_hadir'">✗ Tidak Hadir</button>
             </div>
             <p v-if="hadirBlock" class="status-closed-note" role="status">{{ hadirBlock.reason }}</p>
+            <p v-if="attendanceHoliday" class="status-closed-note" role="status">Libur · {{ attendanceHoliday }}</p>
           </div>
           <div class="form-group">
             <label class="form-label">Keterangan</label>
@@ -173,7 +174,7 @@
           </div>
           <div class="edit-actions">
             <button class="btn btn-secondary" @click="cancelEdit">Batal</button>
-            <button class="btn btn-primary" @click="saveEdit" :disabled="saving">
+            <button class="btn btn-primary" @click="saveEdit" :disabled="saving || attendanceHolidayPending || !editForm.status">
               {{ saving ? 'Menyimpan...' : 'Simpan' }}
             </button>
           </div>
@@ -360,10 +361,13 @@ const showDateDetail = (date) => {
 }
 
 // "Hadir" is refused for a sesi not started yet (today) and for a day still to come: the button says so
-const { block: hadirBlock, check: checkHadir, reset: resetHadir } = useHadirBlock()
+const { block: hadirBlock, check: checkHadir, reset: resetHadir, holiday: attendanceHoliday, pending: attendanceHolidayPending } = useHadirBlock()
 const dayString = () => `${currentYear.value}-${String(currentMonth.value + 1).padStart(2, '0')}-${String(selectedDate.value).padStart(2, '0')}`
 watch(hadirBlock, (b) => {
   if (b && editForm.value.status === 'hadir') editForm.value.status = ''
+})
+watch(attendanceHoliday, (holiday) => {
+  if (holiday && editForm.value.status !== 'hadir') editForm.value.status = ''
 })
 
 const startEdit = () => {

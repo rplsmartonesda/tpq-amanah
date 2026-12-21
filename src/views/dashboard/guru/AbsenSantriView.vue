@@ -244,7 +244,7 @@
         <span aria-hidden="true">›</span>
       </button>
       <router-link to="/dashboard/izin-santri" class="as-jump">
-        <span>Catat izin / sakit santri</span>
+        <span>Buka kalender izin / sakit</span>
         <span aria-hidden="true">›</span>
       </router-link>
     </div>

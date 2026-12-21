@@ -11,7 +11,7 @@
       </div>
       <div class="iz-head-actions">
         <button
-          v-if="canCreate"
+          v-if="canOpenGeneralComposer"
           type="button"
           class="iz-btn iz-btn-primary"
           @click="openComposer()"
@@ -33,6 +33,10 @@
 
     <template v-else>
       <AbsenReports @changed="load({ quiet: true })" />
+
+      <p v-if="canCreate && !upcomingSlots.length" class="iz-note is-warn" role="status">
+        Tidak ada jadwal ngaji yang bisa diajukan izin atau sakit sampai {{ shortDayFull(maxAllowedDate) }}.
+      </p>
 
       <p v-if="isAllJilidView" class="iz-note" role="status">
         Antum diberi akses memantau <strong>semua jilid</strong> oleh admin.
@@ -232,7 +236,7 @@
           </ul>
 
           <!-- Quick CTA for selected date -->
-          <div v-if="canCreate" class="iz-day-foot">
+          <div v-if="canCreateOnSelectedDate || selectedDayItems.some((x) => (x.dates || []).length > 1)" class="iz-day-foot">
             <button
               v-if="canCreateOnSelectedDate"
               type="button"
@@ -240,14 +244,6 @@
               @click="openComposer({ date: selectedDate })"
             >
               + Catat izin untuk {{ selectedDate === today ? 'hari ini' : shortDayFull(selectedDate) }}
-            </button>
-            <button
-              v-else
-              type="button"
-              class="iz-btn iz-btn-ghost iz-btn-sm"
-              @click="openComposer()"
-            >
-              + Catat izin / sakit santri
             </button>
             <span v-if="selectedDayItems.some((x) => (x.dates || []).length > 1)" class="iz-sub iz-tap-tip">
               Ketuk kartu izin multi-hari untuk menyorot rentangnya di kalender.
@@ -479,22 +475,13 @@
               </ul>
             </div>
 
-            <footer v-if="canCreate" class="iz-drawer-foot">
+            <footer v-if="canCreateOnSelectedDate" class="iz-drawer-foot">
               <button
-                v-if="canCreateOnSelectedDate"
                 type="button"
                 class="iz-btn iz-btn-primary iz-btn-full"
                 @click="openComposerFromDrawer(selectedDate)"
               >
                 + Catat izin untuk {{ selectedDate === today ? 'hari ini' : shortDayFull(selectedDate) }}
-              </button>
-              <button
-                v-else
-                type="button"
-                class="iz-btn iz-btn-primary iz-btn-full"
-                @click="openComposerFromDrawer('')"
-              >
-                + Catat izin / sakit santri
               </button>
             </footer>
           </section>
@@ -623,7 +610,7 @@
                 <span id="iz-slot-label" class="iz-label">Sesi Ngaji</span>
                 <div class="iz-seg is-full" role="radiogroup" aria-labelledby="iz-slot-label">
                   <button
-                    v-for="s in SLOTS"
+                    v-for="s in composerSlots"
                     :key="s.id"
                     type="button"
                     role="radio"
@@ -672,17 +659,15 @@
 
               <div v-else-if="presetMode === 'pick'" class="iz-days-grid iz-mt" role="group" aria-label="Pilih tanggal sekolah">
                 <button
-                  v-for="d in availableDays"
+                  v-for="d in openDaysForForm"
                   :key="d"
                   type="button"
                   class="iz-day-chip"
-                  :disabled="!!holidayForForm(d)"
                   :aria-pressed="effectiveDates.includes(d)"
                   @click="toggleDate(d)"
                 >
                   <strong>{{ shortDayName(d) }}</strong>
                   <span>{{ shortDayNum(d) }}</span>
-                  <span v-if="holidayForForm(d)">Libur · {{ holidayForForm(d) }}</span>
                 </button>
               </div>
 
@@ -834,6 +819,7 @@ const isMobile = ref(false)
 const dayDrawerOpen = ref(false)
 
 const composerOpen = ref(false)
+const composerDate = ref('')
 const pickerOpen = ref(true)
 const pickerSearchRef = ref(null)
 
@@ -1017,11 +1003,16 @@ function cameText(item) {
   const parts = days.map((x) => `${shortDayFull(x.date)}${x.status === 'alfa' ? ' (alfa)' : ''}${x.byName ? ` · ${x.byName}` : ''}`)
   return `${days.every((x) => x.status === 'hadir') ? 'Ternyata datang' : 'Dicatat lain oleh guru'}: ${parts.join(', ')}`
 }
-const canCreateOnSelectedDate = computed(
-  () => !selectedIsWeekend.value && !selectedHoliday.value?.all
-    && !(selectedHoliday.value?.wave_1 && selectedHoliday.value?.wave_2)
-    && selectedDate.value >= earliestDate.value && selectedDate.value <= maxAllowedDate.value,
-)
+const holidayForSlot = (date, slot) => izinHolidays.value[date]?.all || izinHolidays.value[date]?.[slot]
+const slotsForDate = (date) => SLOTS.filter(({ id }) => !holidayForSlot(date, id))
+const upcomingSlots = computed(() => SLOTS.filter(({ id }) => availableDays.value.some((date) => !holidayForSlot(date, id))))
+const composerSlots = computed(() => composerDate.value ? slotsForDate(composerDate.value) : upcomingSlots.value)
+const canCreateOnDate = (date) => canCreate.value && !loading.value && !loadError.value
+  && !isWeekendIso(date) && date >= earliestDate.value && date <= maxAllowedDate.value && slotsForDate(date).length > 0
+const canCreateOnSelectedDate = computed(() => canCreateOnDate(selectedDate.value))
+const canOpenGeneralComposer = computed(() => canCreate.value && !loading.value && !loadError.value
+  && upcomingSlots.value.length > 0 && !selectedHoliday.value?.all
+  && !(selectedHoliday.value?.wave_1 && selectedHoliday.value?.wave_2))
 
 const highlightedDates = computed(() => {
   if (!highlightedId.value) return new Set()
@@ -1131,8 +1122,9 @@ function highlightFromDrawer(item) {
 }
 
 function openComposerFromDrawer(date) {
+  if (!canCreateOnDate(date)) return
   dayDrawerOpen.value = false
-  openComposer(date ? { date } : {})
+  openComposer({ date })
 }
 
 function jumpToday() {
@@ -1168,7 +1160,7 @@ const filteredSantri = computed(() => {
 
 function pickSantri(s) {
   form.value.santriId = s.id
-  if (s.defaultSlot) form.value.slot = s.defaultSlot
+  if (composerSlots.value.some(({ id }) => id === s.defaultSlot)) form.value.slot = s.defaultSlot
   santriSearch.value = ''
   pickerOpen.value = false
   formError.value = ''
@@ -1181,12 +1173,14 @@ function reopenPicker() {
 }
 
 function openComposer({ santriId = '', date = '' } = {}) {
+  if (date ? !canCreateOnDate(date) : !canOpenGeneralComposer.value) return
+  composerDate.value = date
   formError.value = ''
   if (santriId) {
     const found = santriList.value.find((s) => s.id === santriId)
     if (found) {
       form.value.santriId = found.id
-      if (found.defaultSlot) form.value.slot = found.defaultSlot
+      if (composerSlots.value.some(({ id }) => id === found.defaultSlot)) form.value.slot = found.defaultSlot
       pickerOpen.value = false
     }
   } else {
@@ -1194,6 +1188,9 @@ function openComposer({ santriId = '', date = '' } = {}) {
     santriSearch.value = ''
     formClassFilter.value = listClassFilter.value
     pickerOpen.value = true
+  }
+  if (!composerSlots.value.some(({ id }) => id === form.value.slot)) {
+    form.value.slot = composerSlots.value[0].id
   }
 
   if (date && !isWeekendIso(date)) {
@@ -1217,8 +1214,13 @@ function closeComposer() {
   composerOpen.value = false
 }
 
-const holidayForForm = (date) => izinHolidays.value[date]?.all || izinHolidays.value[date]?.[form.value.slot]
+const holidayForForm = (date) => holidayForSlot(date, form.value.slot)
 const openDaysForForm = computed(() => availableDays.value.filter((date) => !holidayForForm(date)))
+watch(composerSlots, (slots) => {
+  if (!composerOpen.value) return
+  if (!slots.length) composerOpen.value = false
+  else if (!slots.some(({ id }) => id === form.value.slot)) form.value.slot = slots[0].id
+})
 const candidateDates = computed(() => {
   if (presetMode.value === 'range') {
     const start = form.value.startDate
@@ -1340,14 +1342,14 @@ async function load({ quiet = false } = {}) {
     if (!form.value.dates.length && availableDays.value.length) {
       applyPreset(presetMode.value)
     }
-    const querySantri = typeof route.query.santri === 'string' ? route.query.santri : ''
-    if (!quiet && querySantri && santriList.value.some((s) => s.id === querySantri)) {
-      openComposer({ santriId: querySantri })
-    }
   } catch (err) {
     loadError.value = err.response?.data?.error || 'Data izin santri belum bisa dimuat.'
   } finally {
     loading.value = false
+  }
+  const querySantri = route.query.santri
+  if (!quiet && typeof querySantri === 'string' && santriList.value.some((s) => s.id === querySantri)) {
+    openComposer({ santriId: querySantri })
   }
 }
 
@@ -1512,11 +1514,6 @@ onBeforeUnmount(() => {
 }
 .iz-cal-cell.is-selected .iz-cal-holiday {
   color: #ffe1a5;
-}
-.iz-day-chip:disabled {
-  cursor: not-allowed;
-  background: #fff7e5;
-  color: #805016;
 }
 .iz {
   color: #0b3b2a;

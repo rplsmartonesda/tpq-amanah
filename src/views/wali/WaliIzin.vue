@@ -26,7 +26,7 @@
           <strong>{{ page.santri.name }}</strong>
           <span v-if="levelName(page.santri.classId)" class="iz-level">{{ levelName(page.santri.classId) }}</span>
         </div>
-        <p class="w-lead iz-lead">Langsung tercatat di daftar hadir TPQ dan diteruskan ke ustadz/ustadzah jilidnya, tidak perlu mengabari lagi.</p>
+        <p v-if="openSlots.length" class="w-lead iz-lead">Langsung tercatat di daftar hadir TPQ dan diteruskan ke ustadz/ustadzah jilidnya, tidak perlu mengabari lagi.</p>
       </header>
 
       <!-- just sent -->
@@ -43,7 +43,14 @@
           <span>{{ done.teacher.map((t) => t.label).join(', ') }} sudah dicatat ustadz/ustadzah, jadi tidak diubah.</span>
         </p>
         <p class="w-help">Semoga ananda lekas sehat dan dimudahkan urusannya.</p>
-        <button type="button" class="w-btn w-btn-ghost" @click="done = null">Ajukan izin tanggal lain</button>
+        <button v-if="openSlots.length" type="button" class="w-btn w-btn-ghost" @click="done = null">Ajukan izin tanggal lain</button>
+      </div>
+
+      <div v-else-if="!openSlots.length" class="w-note is-warn" role="status">
+        <div>
+          <strong>Belum ada jadwal yang bisa diajukan izin atau sakit dalam 7 hari ke depan.</strong>
+          <div v-if="holidayNames.length">{{ holidayNames.join(' · ') }}</div>
+        </div>
       </div>
 
       <form v-else class="w-card izin-form" novalidate @submit.prevent="send()">
@@ -57,7 +64,7 @@
         <div class="w-field">
           <span id="iz-slot" class="w-label">Sesi</span>
           <div class="w-chips" role="radiogroup" aria-labelledby="iz-slot">
-            <button v-for="s in ['wave_1', 'wave_2']" :key="s" type="button" role="radio" class="w-chip" :aria-checked="slot === s" @click="setSlot(s)">
+            <button v-for="s in openSlots" :key="s" type="button" role="radio" class="w-chip" :aria-checked="slot === s" @click="setSlot(s)">
               {{ SLOT_NAME[s] }}
             </button>
           </div>
@@ -71,24 +78,22 @@
           </div>
           <div class="day-grid" role="group" aria-labelledby="iz-days">
             <button
-              v-for="d in dateOptions"
+              v-for="d in days"
               :key="d"
               type="button"
               class="day-chip" :class="{ 'has-existing': !!activeByDay.get(d) }"
               :aria-pressed="dates.includes(d)"
-              :disabled="!!holidayFor(d)"
               @click="toggleDay(d)"
             >
               <span class="day-top">{{ d === today ? 'Hari ini' : dayShort(d) }}</span>
               <strong>{{ dayNum(d) }}</strong>
-              <span v-if="holidayFor(d)" class="day-tag is-holiday">Libur · {{ holidayFor(d) }}</span>
-              <span v-else-if="activeByDay.get(d)" class="day-tag">
+              <span v-if="activeByDay.get(d)" class="day-tag">
                 {{ activeByDay.get(d).type === 'sakit' ? 'Sudah sakit' : 'Sudah izin' }}
               </span>
             </button>
           </div>
-          <span v-if="!days.length && dateOptions.length" class="w-help">Tidak ada tanggal yang bisa dipilih untuk sesi ini dalam 7 hari ke depan.</span>
-          <span v-else-if="!days.includes(today) && !holidayFor(today) && isSchoolDay(today)" class="w-help">
+          <span v-if="holidayFor(today)" class="w-help">Hari ini libur · {{ holidayFor(today) }}</span>
+          <span v-else-if="!days.includes(today) && isSchoolDay(today)" class="w-help">
             Izin untuk hari ini bisa diajukan pukul {{ page.opens }}-{{ page.closes[slot] }}.
           </span>
           <span v-else class="w-help">Bisa memilih beberapa hari, sampai 7 hari ke depan (Senin-Jumat).</span>
@@ -143,7 +148,7 @@
           <p class="w-help">"{{ x.reason }}"<template v-if="x.byName"> · dari {{ x.byName }}</template></p>
           <p v-if="x.status === 'active' && noticeLine(x.notice)" class="w-help past-wa" :class="{ 'is-waiting': cancelPlan(x.notice) === 'retract' }">{{ noticeLine(x.notice) }}</p>
           <div v-if="x.cancellable" class="past-actions">
-            <button type="button" class="past-btn past-edit" @click="prefillEdit(x)">Ubah izin</button>
+            <button v-if="canEditDates(x)" type="button" class="past-btn past-edit" @click="prefillEdit(x)">Ubah izin</button>
             <button type="button" class="past-btn past-cancel" @click="cancel(x)">Batalkan izin ini</button>
           </div>
         </article>
@@ -208,12 +213,12 @@ const sending = ref(false)
 const sendError = ref('')
 const done = ref(null)
 
-const days = computed(() => page.value?.days?.[slot.value] || [])
+const daysForSlot = (slotId) => page.value?.days?.[slotId] || []
+const days = computed(() => daysForSlot(slot.value))
+const openSlots = computed(() => Object.keys(SLOT_NAME).filter((slotId) => daysForSlot(slotId).length))
+const canEditDates = (item) => (item.dates || []).some((date) => daysForSlot(item.slot).includes(date))
 const holidayFor = (date) => page.value?.holidays?.[date]?.all || page.value?.holidays?.[date]?.[slot.value]
-const dateOptions = computed(() => [
-  ...days.value,
-  ...Object.keys(page.value?.holidays || {}).filter(holidayFor),
-].sort())
+const holidayNames = computed(() => [...new Set(Object.values(page.value?.holidays || {}).flatMap(Object.values))])
 watch(days, (openDays) => {
   dates.value = dates.value.filter((date) => openDays.includes(date))
 })
@@ -270,6 +275,7 @@ function toggleDay(d) {
 }
 
 function prefillEdit(x) {
+  if (!canEditDates(x)) return
   done.value = null
   slotTouched = true
   slot.value = x.slot || slot.value
@@ -290,13 +296,11 @@ function isIdenticalToOverlap(existing) {
 
 // the child's usual sesi is the starting choice (until the parent picks one)
 let slotTouched = false
-watch(
-  () => page.value?.slot,
-  (s) => {
-    if (s && !slotTouched && !done.value) slot.value = s
-  },
-  { immediate: true },
-)
+watch([() => page.value?.slot, openSlots], ([usualSlot, slots]) => {
+  if (!slots.length) return
+  if (!slotTouched && slots.includes(usualSlot)) slot.value = usualSlot
+  else if (!slots.includes(slot.value)) slot.value = slots[0]
+}, { immediate: true })
 
 // after a change: this page asks again now; Beranda (counts) and the progress months on their next look
 async function load() {
@@ -494,16 +498,6 @@ async function cancel(x) {
   transform: scale(0.97);
 }
 
-.day-chip:disabled {
-  background: #fff7e5;
-  border-color: #ebd4a8;
-  cursor: not-allowed;
-}
-
-.day-tag.is-holiday {
-  color: #805016;
-  overflow-wrap: anywhere;
-}
 
 .day-chip.has-existing {
   border-color: #d97706;

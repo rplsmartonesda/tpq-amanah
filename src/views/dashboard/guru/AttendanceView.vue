@@ -37,7 +37,7 @@
 
       <div class="at-today-body">
         <!-- loading -->
-        <div v-if="loadingToday" class="at-loading" aria-busy="true">
+        <div v-if="loadingToday || loadingHolidays" class="at-loading" aria-busy="true">
           <SkeletonLoader type="text" height="22px" width="60%" />
           <SkeletonLoader type="text" height="16px" width="80%" />
           <SkeletonLoader type="text" height="44px" width="100%" />
@@ -282,14 +282,13 @@
         </div>
 
         <!-- Holiday Banner in Popup -->
-        <div v-if="getHolidayForDate(selectedCalendarDate)" class="holiday-banner">
+        <div v-if="calendarHoliday" class="holiday-banner">
           <span class="holiday-icon">🎉</span>
           <div class="holiday-info">
             <span class="holiday-label">
               {{
-                getHolidayForDate(selectedCalendarDate).isCustom ?
-                  'Hari Libur' : 'Hari Libur Nasional' }}</span>
-            <span class="holiday-name">{{ getHolidayForDate(selectedCalendarDate).name }}</span>
+                calendarHoliday.isCustom ? 'Hari Libur' : 'Hari Libur Nasional' }}</span>
+            <span class="holiday-name">{{ calendarHoliday.name }}</span>
           </div>
         </div>
 
@@ -312,6 +311,7 @@
           <!-- Action buttons for existing attendance -->
           <div class="popup-actions">
             <button
+              v-if="!calendarHolidayPending && !calendarHoliday"
               type="button"
               class="btn btn-sm btn-outline-primary w-full"
               @click="openEditForCalendarDay(selectedCalendarDate)"
@@ -349,7 +349,7 @@
           </div>
 
           <!-- Empty weekday - Can create attendance -->
-          <div v-else class="popup-empty-action-box">
+          <div v-else-if="!calendarHolidayPending && !calendarHoliday" class="popup-empty-action-box">
             <p class="popup-notes empty">Belum ada data absensi untuk tanggal ini.</p>
             <div class="popup-actions">
               <button
@@ -630,26 +630,7 @@ function hadirBlockFor(dateStr, originalStatus) {
   return null
 }
 const modalHadirBlock = computed(() => (showUpdateModal.value ? hadirBlockFor(updateForm.value.dateStr, updateForm.value.originalStatus) : null))
-const modalDate = computed(() => showUpdateModal.value ? updateForm.value.dateStr : '')
 const modalHoliday = ref(null)
-watch(modalDate, async (date, _, onCleanup) => {
-  modalHoliday.value = null
-  if (!date) return
-  let active = true
-  onCleanup(() => { active = false })
-  try {
-    const { data } = await api.get('/attendance/hadir-window', {
-      params: { date, includeHoliday: 1 },
-      cache: false,
-      background: true,
-    })
-    if (!active) return
-    modalHoliday.value = data.holiday
-    if (data.holiday && updateForm.value.status === 'tidak_hadir') updateForm.value.status = ''
-  } catch {
-    // The save endpoint verifies the holiday again.
-  }
-})
 // the time passes while the modal is open: Hadir goes away from the choice if it was picked
 watch(modalHadirBlock, (b) => {
   if (b && updateForm.value.status === 'hadir') updateForm.value.status = ''
@@ -958,6 +939,31 @@ const showCalendarDetail = (date) => {
   selectedCalendarDate.value = date
 }
 
+const checkedCalendarHoliday = ref(null)
+const calendarHolidayPending = ref(false)
+const calendarHoliday = computed(() => selectedCalendarDate.value
+  ? getHolidayForDate(selectedCalendarDate.value) || checkedCalendarHoliday.value
+  : null)
+watch(selectedCalendarDate, async (day, _, onCleanup) => {
+  checkedCalendarHoliday.value = null
+  calendarHolidayPending.value = !!day && !getHolidayForDate(day) && !isWeekendDay(day)
+  if (!calendarHolidayPending.value) return
+  let active = true
+  onCleanup(() => { active = false })
+  try {
+    const { data } = await api.get('/attendance/hadir-window', {
+      params: { date: getDateStringForCalendarDay(day), includeHoliday: 1 },
+      cache: false,
+      background: true,
+    })
+    if (active && data.holiday) checkedCalendarHoliday.value = { name: data.holiday, isCustom: true }
+  } catch {
+    // The save endpoint checks the latest schedule.
+  } finally {
+    if (active) calendarHolidayPending.value = false
+  }
+})
+
 const refreshCalendarData = async () => {
   const [holidayList] = await Promise.all([
     fetchHolidays(calendarYear.value),
@@ -1127,7 +1133,8 @@ const getKbmWorkspaceUrlForDay = (day) => {
 }
 
 const openUpdateModal = () => {
-  if (!todayAttendance.value) return
+  if (!todayAttendance.value || todayHoliday.value.isHoliday || loadingHolidays.value) return
+  modalHoliday.value = null
   updateForm.value = {
     mode: 'update',
     date: today,
@@ -1143,6 +1150,7 @@ const openUpdateModal = () => {
 }
 
 const openCreateForCalendarDay = (day) => {
+  if (calendarHolidayPending.value || calendarHoliday.value) return
   if (!canCreateAttendanceForDay(day)) {
     if (isFutureMonthSelection()) {
       showError('Tidak dapat mengisi absensi untuk bulan yang akan datang')
@@ -1155,6 +1163,7 @@ const openCreateForCalendarDay = (day) => {
                   calendarMonth.value === today.getMonth() &&
                   day === today.getDate()
 
+  modalHoliday.value = null
   updateForm.value = {
     mode: 'create',
     date: getDateObjectForCalendarDay(day),
@@ -1171,12 +1180,14 @@ const openCreateForCalendarDay = (day) => {
 }
 
 const openEditForCalendarDay = (day) => {
+  if (calendarHolidayPending.value || calendarHoliday.value) return
   const att = getAttendanceForDate(day)
   if (!att) return
   const isToday = calendarYear.value === today.getFullYear() &&
                   calendarMonth.value === today.getMonth() &&
                   day === today.getDate()
 
+  modalHoliday.value = null
   updateForm.value = {
     mode: 'update',
     date: getDateObjectForCalendarDay(day),
@@ -1262,7 +1273,6 @@ const submitUpdate = async () => {
 onBeforeUnmount(() => clearTimeout(hadirTimer))
 
 onMounted(async () => {
-  fetchHadirWindow()
   loadingHolidays.value = true
   const attendanceLoaded = fetchAttendance()
   const viewingThisMonth = calendarYear.value === today.getFullYear() && calendarMonth.value === today.getMonth()
@@ -1272,7 +1282,8 @@ onMounted(async () => {
     fetchCustomHolidays(),
     fetchDismissedHolidays(),
     fetchCurrentMonthCustomHolidays(),
-    fetchSessionSlots()
+    fetchSessionSlots(),
+    fetchHadirWindow(),
   ])
 
   holidays.value = holidayList

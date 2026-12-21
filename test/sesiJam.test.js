@@ -81,8 +81,8 @@ test("Hadir is switched off, with the reason, where the server would refuse it (
   assert.ok(has(adminAtt, ":disabled=\"!!hadirBlock\""));
   assert.ok(has(detail, ":disabled=\"!!hadirBlock\""));
   const composable = read("src/composables/useHadirBlock.js");
-  assert.ok(has(composable, "api.get('/attendance/hadir-window', { params: { guruId, date }, cache: false })"));
-  assert.ok(has(composable, "if (mine === seq) info.value = data"), "an old answer never replaces a newer question");
+  assert.ok(has(composable, "api.get('/attendance/hadir-window', { params: { guruId, date, includeHoliday: 1 }, cache: false })"));
+  assert.ok(has(composable, "if (mine === seq) info.value = originalStatus"), "an old answer never replaces a newer question");
 });
 
 test("the guru dashboard says 'Tidak hadir', not the raw 'tidak_hadir'", () => {

@@ -584,7 +584,7 @@
             }" :disabled="!!hadirBlock" @click="form.status = 'hadir'">
               <LineIcon name="check" :size="17" :stroke="2.6" /> Hadir
             </button>
-            <button class="status-btn" :class="{
+            <button v-if="form.guruId && !attendanceHolidayPending && !attendanceHoliday" class="status-btn" :class="{
               active: form.status === 'tidak_hadir',
               tidak: form.status === 'tidak_hadir',
             }" @click="form.status = 'tidak_hadir'">
@@ -592,6 +592,7 @@
             </button>
           </div>
           <p v-if="hadirBlock" class="status-closed-note" role="status">{{ hadirBlock.reason }}</p>
+          <p v-if="attendanceHoliday" class="status-closed-note" role="status">Libur · {{ attendanceHoliday }}</p>
         </div>
         <div class="form-group">
           <label class="form-label">Keterangan (opsional)</label>
@@ -599,7 +600,7 @@
         </div>
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="closeModal">Batal</button>
-          <button class="btn btn-primary" @click="saveAttendance" :disabled="saving || !form.status">
+          <button class="btn btn-primary" @click="saveAttendance" :disabled="saving || !form.status || attendanceHolidayPending">
             {{ saving ? "Menyimpan..." : !form.status ? "Pilih status dulu" : "Simpan" }}
           </button>
         </div>
@@ -1031,7 +1032,7 @@ const form = ref({
 });
 
 // "Hadir" is refused for a guru whose sesi has not started today, and for a day still to come: the button says so
-const { block: hadirBlock, check: checkHadir, reset: resetHadir } = useHadirBlock();
+const { block: hadirBlock, check: checkHadir, reset: resetHadir, holiday: attendanceHoliday, pending: attendanceHolidayPending } = useHadirBlock();
 watch(
   () => [showModal.value, form.value.guruId, form.value.date, form.value.originalStatus],
   ([open, guruId, date, original]) => {
@@ -1042,6 +1043,9 @@ watch(
 // it can come after the modal opened (the answer takes a moment): Hadir goes away from the choice
 watch(hadirBlock, (b) => {
   if (b && form.value.status === "hadir") form.value.status = "";
+});
+watch(attendanceHoliday, (holiday) => {
+  if (holiday && form.value.status !== "hadir") form.value.status = "";
 });
 
 const availableMonths = computed(() => {
