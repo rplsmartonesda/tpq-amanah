@@ -71,21 +71,24 @@
           </div>
           <div class="day-grid" role="group" aria-labelledby="iz-days">
             <button
-              v-for="d in days"
+              v-for="d in dateOptions"
               :key="d"
               type="button"
               class="day-chip" :class="{ 'has-existing': !!activeByDay.get(d) }"
               :aria-pressed="dates.includes(d)"
+              :disabled="!!holidayFor(d)"
               @click="toggleDay(d)"
             >
               <span class="day-top">{{ d === today ? 'Hari ini' : dayShort(d) }}</span>
               <strong>{{ dayNum(d) }}</strong>
-              <span v-if="activeByDay.get(d)" class="day-tag">
+              <span v-if="holidayFor(d)" class="day-tag is-holiday">Libur · {{ holidayFor(d) }}</span>
+              <span v-else-if="activeByDay.get(d)" class="day-tag">
                 {{ activeByDay.get(d).type === 'sakit' ? 'Sudah sakit' : 'Sudah izin' }}
               </span>
             </button>
           </div>
-          <span v-if="!days.includes(today) && isSchoolDay(today)" class="w-help">
+          <span v-if="!days.length && dateOptions.length" class="w-help">Tidak ada tanggal yang bisa dipilih untuk sesi ini dalam 7 hari ke depan.</span>
+          <span v-else-if="!days.includes(today) && !holidayFor(today) && isSchoolDay(today)" class="w-help">
             Izin untuk hari ini bisa diajukan pukul {{ page.opens }}-{{ page.closes[slot] }}.
           </span>
           <span v-else class="w-help">Bisa memilih beberapa hari, sampai 7 hari ke depan (Senin-Jumat).</span>
@@ -120,7 +123,7 @@
         </div>
 
         <p v-if="sendError" class="w-note is-danger" role="alert">{{ sendError }}</p>
-        <button type="submit" class="w-btn w-btn-primary" :disabled="sending">
+        <button type="submit" class="w-btn w-btn-primary" :disabled="sending || !days.length">
           <template v-if="sending">Mengirim…</template>
           <template v-else-if="overlappingExisting.length">Perbarui {{ type === 'sakit' ? 'kabar sakit' : 'izin' }} yang ada</template>
           <template v-else-if="dates.length">Kirim {{ type === 'sakit' ? 'kabar sakit' : 'izin' }} ({{ dates.length }} hari)</template>
@@ -182,11 +185,11 @@ const QUICK = {
 const DAYS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const DAYS_LONG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+const localToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 const wd = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay()
 const dayShort = (iso) => DAYS[wd(iso)]
 const dayNum = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`
-const dayLabel = (iso) => `${iso === today ? 'Hari ini' : DAYS_LONG[wd(iso)]} ${dayNum(iso)}`
+const dayLabel = (iso) => `${iso === today.value ? 'Hari ini' : DAYS_LONG[wd(iso)]} ${dayNum(iso)}`
 const isSchoolDay = (iso) => wd(iso) > 0 && wd(iso) < 6
 const levelName = (id) => (String(id) === '7' ? 'Marhalah' : id ? `Jilid ${id}` : '')
 
@@ -195,6 +198,7 @@ const res = useWaliResource(() => WALI_KEYS.izin(santriId), () => waliFetch.izin
 const loading = computed(() => res.loading.value)
 const loadError = computed(() => res.error.value)
 const page = computed(() => res.data.value)
+const today = computed(() => page.value?.today || localToday())
 const type = ref('izin')
 const slot = ref('wave_1')
 const dates = ref([])
@@ -205,6 +209,14 @@ const sendError = ref('')
 const done = ref(null)
 
 const days = computed(() => page.value?.days?.[slot.value] || [])
+const holidayFor = (date) => page.value?.holidays?.[date]?.all || page.value?.holidays?.[date]?.[slot.value]
+const dateOptions = computed(() => [
+  ...days.value,
+  ...Object.keys(page.value?.holidays || {}).filter(holidayFor),
+].sort())
+watch(days, (openDays) => {
+  dates.value = dates.value.filter((date) => openDays.includes(date))
+})
 
 // Map date -> active izin for the chosen sesi (ignoring days already overridden by teacher)
 const activeByDay = computed(() => {
@@ -340,6 +352,7 @@ async function send(forceReplace = false) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (err) {
     const resp = err.response?.data || {}
+    if (resp.code === 'IZIN_HOLIDAY') await res.refresh()
     if (err.response?.status === 409 && resp.code === 'DUPLICATE_IZIN' && !replace) {
       await load()
       const first = resp.conflicts?.[0]
@@ -479,6 +492,17 @@ async function cancel(x) {
 
 .day-chip:active {
   transform: scale(0.97);
+}
+
+.day-chip:disabled {
+  background: #fff7e5;
+  border-color: #ebd4a8;
+  cursor: not-allowed;
+}
+
+.day-tag.is-holiday {
+  color: #805016;
+  overflow-wrap: anywhere;
 }
 
 .day-chip.has-existing {

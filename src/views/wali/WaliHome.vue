@@ -10,6 +10,19 @@
 
       <p v-if="loadError" class="w-note is-danger" role="alert">{{ loadError }}</p>
 
+      <section v-if="holidayRanges.length" class="holiday-banner" aria-labelledby="wali-holiday-title">
+        <LineIcon name="calendar" :size="23" />
+        <div>
+          <h2 id="wali-holiday-title">Jadwal libur TPQ</h2>
+          <ul>
+            <li v-for="range in holidayRanges" :key="`${range.startDate}-${range.slot}`">
+              <strong>{{ range.name }}</strong>
+              <span>{{ holidayDate(range.startDate) }}<template v-if="range.endDate !== range.startDate"> – {{ holidayDate(range.endDate) }}</template> · {{ holidayScope[range.slot] }}</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       <!-- what is new for this parent: one line (the newest) to its topic in Panduan; closed for good with the cross -->
       <div v-if="newFeatures.length && santri.length" class="new-feat">
         <router-link :to="{ path: '/wali/panduan', query: { topik: newFeatures.length > 1 ? 'baru' : newFeatures[0].topics.wali } }" class="new-feat-link">
@@ -309,6 +322,14 @@ import { homeActivities } from '@/utils/waliActivities'
 
 // shown at once from the last visit (this phone), refreshed in the background (utils/waliCache.js)
 const me = useWaliResource(() => WALI_KEYS.me, () => waliFetch.me())
+const holidayNotice = useWaliResource(() => WALI_KEYS.holidays, () => waliFetch.holidays())
+const holidayScope = { all: 'Semua sesi', wave_1: 'Sesi Sore', wave_2: 'Sesi Malam' }
+const holidayRanges = computed(() => {
+  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  return (holidayNotice.data.value?.ranges || []).filter((range) => range.endDate >= today)
+})
+const holidayDateFormatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
+const holidayDate = (date) => holidayDateFormatter.format(new Date(`${date}T12:00:00+07:00`))
 const regs = useWaliResource(() => WALI_KEYS.regs, () => waliFetch.regs())
 const feedbacks = useWaliResource(() => WALI_KEYS.feedback, () => waliFetch.feedback())
 const saveError = ref('')
@@ -419,6 +440,32 @@ onMounted(() => refreshAnnouncements())
 </script>
 
 <style scoped>
+.holiday-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 1rem;
+  margin: 0 0 1rem;
+  border: 1px solid #ebd4a8;
+  border-radius: 1rem;
+  background: #fff7e5;
+  color: #6b4615;
+}
+.holiday-banner h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.holiday-banner ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.holiday-banner li span {
+  display: block;
+  font-size: 0.875rem;
+}
 .not-mine { display: inline-flex; align-items: center; min-height: 44px; color: #5b6b62; font-size: 0.82rem; text-decoration: underline; text-underline-offset: 3px; }
 .dispute-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 14px; }
 .dispute-note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 700; }

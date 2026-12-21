@@ -394,16 +394,20 @@
               </span>
             </button>
             <button type="button" role="radio" class="at-choice is-tidak" :aria-checked="updateForm.status === 'tidak_hadir'"
-              :class="{ active: updateForm.status === 'tidak_hadir' }" @click="updateForm.status = 'tidak_hadir'">
+              :class="{ active: updateForm.status === 'tidak_hadir' }" :disabled="!!modalHoliday" @click="updateForm.status = 'tidak_hadir'">
               <span class="at-choice-icon"><LineIcon name="x" :size="20" :stroke="2.6" /></span>
               <span class="at-choice-text"><strong>Tidak hadir</strong></span>
             </button>
           </div>
         </div>
 
-        <p v-if="modalHadirBlock" class="at-hint is-closed at-modal-hint" role="status">
+        <p v-if="modalHadirBlock && !modalHoliday" class="at-hint is-closed at-modal-hint" role="status">
           <LineIcon name="info" :size="16" />
           {{ modalHadirBlock.reason }}
+        </p>
+        <p v-if="modalHoliday" class="at-hint is-closed at-modal-hint" role="status">
+          <LineIcon name="calendar" :size="16" />
+          Izin atau sakit tidak bisa dicatat saat libur ({{ modalHoliday }}).
         </p>
 
         <div class="form-group">
@@ -492,7 +496,7 @@ let hadirTimer = null
 async function fetchHadirWindow() {
   clearTimeout(hadirTimer)
   try {
-    const { data } = await api.get('/attendance/hadir-window', { cache: false })
+    const { data } = await api.get('/attendance/hadir-window', { params: { includeHoliday: 1 }, cache: false })
     hadirWindow.value = data
     if (data.open === false && selectedStatus.value === 'hadir') selectedStatus.value = null
     if (data.open === false && /^\d{2}:\d{2}$/.test(data.opensAt || '')) {
@@ -626,6 +630,26 @@ function hadirBlockFor(dateStr, originalStatus) {
   return null
 }
 const modalHadirBlock = computed(() => (showUpdateModal.value ? hadirBlockFor(updateForm.value.dateStr, updateForm.value.originalStatus) : null))
+const modalDate = computed(() => showUpdateModal.value ? updateForm.value.dateStr : '')
+const modalHoliday = ref(null)
+watch(modalDate, async (date, _, onCleanup) => {
+  modalHoliday.value = null
+  if (!date) return
+  let active = true
+  onCleanup(() => { active = false })
+  try {
+    const { data } = await api.get('/attendance/hadir-window', {
+      params: { date, includeHoliday: 1 },
+      cache: false,
+      background: true,
+    })
+    if (!active) return
+    modalHoliday.value = data.holiday
+    if (data.holiday && updateForm.value.status === 'tidak_hadir') updateForm.value.status = ''
+  } catch {
+    // The save endpoint verifies the holiday again.
+  }
+})
 // the time passes while the modal is open: Hadir goes away from the choice if it was picked
 watch(modalHadirBlock, (b) => {
   if (b && updateForm.value.status === 'hadir') updateForm.value.status = ''
@@ -649,6 +673,9 @@ const currentMonthDismissedHolidays = ref([])
 
 // Computed for holidays
 const todayHoliday = computed(() => {
+  if (hadirWindow.value.holiday) {
+    return { isHoliday: true, holidayName: hadirWindow.value.holiday, isCustom: true }
+  }
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 
   // Check if today's national holiday was dismissed
@@ -1056,6 +1083,7 @@ const submitAttendance = async () => {
       todayKbmSessions.value = []
     }
   } catch (e) {
+    if (e.response?.data?.code === 'ATTENDANCE_HOLIDAY') await fetchHadirWindow()
     showError(e.response?.data?.error || 'Gagal menyimpan absensi')
   } finally {
     submitting.value = false
@@ -1221,6 +1249,10 @@ const submitUpdate = async () => {
 
     closeUpdateModal()
   } catch (e) {
+    if (e.response?.data?.code === 'ATTENDANCE_HOLIDAY') {
+      modalHoliday.value = e.response.data.holiday
+      updateForm.value.status = ''
+    }
     showError(e.response?.data?.error || 'Gagal menyimpan absensi')
   } finally {
     updating.value = false

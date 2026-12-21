@@ -36,9 +36,10 @@ test("Absen Santri: the wali's reports (all staff) and the admin's audit of reco
   assert.ok(has(audit, "tone: 'danger'"), "clearing asks first");
 });
 
-test("Absensi guru: Hadir is off until the teacher's sesi starts (izin/sakit stay open); KBM shows when a sesi opens", () => {
+test("Absensi guru checks the sesi start for Hadir and holidays for Izin/Sakit", () => {
   assert.ok(has(attendance, ":disabled=\"hadirClosed\""));
-  assert.ok(has(attendance, "api.get('/attendance/hadir-window', { cache: false })"));
+  assert.ok(has(attendance, "api.get('/attendance/hadir-window', { params: { includeHoliday: 1 }, cache: false })"));
+  assert.ok(has(attendance, ":disabled=\"!!modalHoliday\""));
   assert.ok(has(kbm, "const slotNotOpen = (slot) => targetDate.value === getTodayWibString() && wibClockNow() < (SLOT_START[slot] || '15:00');"));
 });
 

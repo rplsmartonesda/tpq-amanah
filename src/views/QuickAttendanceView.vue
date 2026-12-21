@@ -443,7 +443,7 @@ function applyError(error) {
     details.value = data;
   }
 
-  if (status === 409) {
+  if (status === 409 && data?.code !== 'ATTENDANCE_HOLIDAY') {
     state.value = "conflict";
     return;
   }

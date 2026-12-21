@@ -133,7 +133,8 @@
               @click="selectCalendarDate(cell)"
             >
               <span class="iz-cal-num">{{ cell.day }}</span>
-              <span v-if="cell.total > 0" class="iz-cal-marks">
+              <span v-if="cell.holiday" class="iz-cal-holiday">{{ cell.holiday.all || (cell.holiday.wave_1 && cell.holiday.wave_2) ? 'Libur' : cell.holiday.wave_1 ? 'Sore libur' : 'Malam libur' }}</span>
+              <span v-else-if="cell.total > 0" class="iz-cal-marks">
                 <span v-if="cell.izinCount" class="iz-dot is-izin" aria-hidden="true"></span>
                 <span v-if="cell.sakitCount" class="iz-dot is-sakit" aria-hidden="true"></span>
                 <span class="iz-cal-cnt">{{ cell.total }}</span>
@@ -162,7 +163,8 @@
                 <span v-if="selectedDate === today" class="iz-pill is-today">Hari ini</span>
                 <span v-else-if="selectedIsWeekend" class="iz-pill is-idle">Akhir pekan</span>
               </div>
-              <p v-if="selectedIsWeekend" class="iz-day-sub">
+              <p v-if="selectedHoliday" class="iz-day-sub">{{ holidayDetail(selectedHoliday) }}</p>
+              <p v-else-if="selectedIsWeekend" class="iz-day-sub">
                 TPQ aktif Senin–Jumat. Ketuk tanggal hari aktif di kalender untuk melihat atau mencatat izin.
               </p>
               <p v-else-if="selectedAway.length" class="iz-day-sub">
@@ -174,11 +176,11 @@
               </p>
             </div>
 
-            <div v-if="!selectedIsWeekend && selectedAway.length" class="iz-today-badges">
+            <div v-if="!selectedHoliday && !selectedIsWeekend && selectedAway.length" class="iz-today-badges">
               <span v-if="selectedIzinCount" class="iz-pill is-info">{{ selectedIzinCount }} Izin</span>
               <span v-if="selectedSakitCount" class="iz-pill is-warn">{{ selectedSakitCount }} Sakit</span>
             </div>
-            <span v-else-if="!selectedIsWeekend" class="iz-pill is-ok">Semua terjadwal masuk</span>
+            <span v-else-if="!selectedHoliday && !selectedIsWeekend" class="iz-pill is-ok">Semua terjadwal masuk</span>
           </div>
 
           <ul v-if="selectedDayItems.length" class="iz-day-list">
@@ -393,11 +395,11 @@
                   <span v-if="selectedDate === today" class="iz-pill is-today">Hari ini</span>
                   <span v-else-if="selectedIsWeekend" class="iz-pill is-idle">Akhir pekan</span>
                 </div>
-                <div v-if="!selectedIsWeekend && selectedAway.length" class="iz-today-badges">
+                <div v-if="!selectedHoliday && !selectedIsWeekend && selectedAway.length" class="iz-today-badges">
                   <span v-if="selectedIzinCount" class="iz-pill is-info">{{ selectedIzinCount }} Izin</span>
                   <span v-if="selectedSakitCount" class="iz-pill is-warn">{{ selectedSakitCount }} Sakit</span>
                 </div>
-                <span v-else-if="!selectedIsWeekend" class="iz-pill is-ok">Semua terjadwal masuk</span>
+                <span v-else-if="!selectedHoliday && !selectedIsWeekend" class="iz-pill is-ok">Semua terjadwal masuk</span>
               </div>
               <button type="button" class="iz-close" aria-label="Tutup rincian tanggal" @click="closeDayDrawer">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -408,7 +410,8 @@
             </header>
 
             <div class="iz-drawer-body">
-              <p v-if="selectedIsWeekend" class="iz-day-sub">
+              <p v-if="selectedHoliday" class="iz-day-sub">{{ holidayDetail(selectedHoliday) }}</p>
+              <p v-else-if="selectedIsWeekend" class="iz-day-sub">
                 TPQ aktif Senin–Jumat. Pilih tanggal hari aktif di kalender untuk melihat atau mencatat izin.
               </p>
               <p v-else-if="selectedAway.length" class="iz-day-sub">
@@ -673,11 +676,13 @@
                   :key="d"
                   type="button"
                   class="iz-day-chip"
-                  :aria-pressed="form.dates.includes(d)"
+                  :disabled="!!holidayForForm(d)"
+                  :aria-pressed="effectiveDates.includes(d)"
                   @click="toggleDate(d)"
                 >
                   <strong>{{ shortDayName(d) }}</strong>
                   <span>{{ shortDayNum(d) }}</span>
+                  <span v-if="holidayForForm(d)">Libur · {{ holidayForForm(d) }}</span>
                 </button>
               </div>
 
@@ -687,6 +692,9 @@
                   {{ effectiveDates.map(shortDayFull).join(', ') }}
                 </template>
                 <template v-else>Belum ada hari aktif (Senin–Jumat) yang dipilih.</template>
+              </p>
+              <p v-if="skippedHolidays.length" class="iz-note is-warn">
+                Tanggal libur dilewati. {{ skippedHolidays.map((date) => `${shortDayFull(date)} (${holidayForForm(date)})`).join(', ') }}.
               </p>
             </div>
 
@@ -761,7 +769,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
 import { cancelPlan, noticeLine, cancelResultText, NOTE_INPUT } from '@/utils/izinNotice'
@@ -812,6 +820,8 @@ const scopeSource = ref('admin')
 const initialToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
 const today = ref(initialToday)
 const availableDays = ref([])
+const izinHolidays = ref({})
+const calendarHolidays = ref({})
 const santriList = ref([])
 const izinList = ref([])
 
@@ -946,8 +956,8 @@ function selectType(nextType) {
 }
 
 const PRESETS = computed(() => {
-  const first = availableDays.value[0]
-  const oneDayLabel = first && first !== today.value ? `1 hari (${shortDayFull(first)})` : 'Hari ini'
+  const first = openDaysForForm.value[0]
+  const oneDayLabel = first === today.value ? 'Hari ini' : first ? `1 hari (${shortDayFull(first)})` : '1 hari'
   return [
     { key: '1d', label: oneDayLabel },
     { key: '2d', label: '2 hari' },
@@ -994,6 +1004,7 @@ const selectedDayItems = computed(() =>
 const selectedAway = computed(() => selectedDayItems.value.filter((x) => awayOn(x, selectedDate.value)))
 const selectedUniqueSantriCount = computed(() => new Set(selectedAway.value.map((x) => x.santriId)).size)
 const selectedIsWeekend = computed(() => isWeekendIso(selectedDate.value))
+const selectedHoliday = computed(() => calendarHoliday(selectedDate.value))
 const selectedIzinCount = computed(() => selectedAway.value.filter((x) => typeOn(x, selectedDate.value) !== 'sakit').length)
 const selectedSakitCount = computed(() => selectedAway.value.filter((x) => typeOn(x, selectedDate.value) === 'sakit').length)
 
@@ -1007,7 +1018,9 @@ function cameText(item) {
   return `${days.every((x) => x.status === 'hadir') ? 'Ternyata datang' : 'Dicatat lain oleh guru'}: ${parts.join(', ')}`
 }
 const canCreateOnSelectedDate = computed(
-  () => !selectedIsWeekend.value && selectedDate.value >= earliestDate.value && selectedDate.value <= maxAllowedDate.value,
+  () => !selectedIsWeekend.value && !selectedHoliday.value?.all
+    && !(selectedHoliday.value?.wave_1 && selectedHoliday.value?.wave_2)
+    && selectedDate.value >= earliestDate.value && selectedDate.value <= maxAllowedDate.value,
 )
 
 const highlightedDates = computed(() => {
@@ -1023,6 +1036,23 @@ function toggleHighlight(item) {
 
 // Monthly Calendar Grid (Sun..Sat)
 const calMonthKey = computed(() => `${calYear.value}-${String(calMonth.value + 1).padStart(2, '0')}`)
+const calendarHoliday = (date) => date >= earliestDate.value && date <= maxAllowedDate.value
+  ? izinHolidays.value[date]
+  : calendarHolidays.value[date]
+const holidayDetail = (holiday) => holiday.all
+  ? `Semua sesi libur · ${holiday.all}`
+  : ['wave_1', 'wave_2'].filter((slot) => holiday[slot]).map((slot) => `${slotLabel(slot)} libur · ${holiday[slot]}`).join(' / ')
+watch(calMonthKey, async (month, _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  calendarHolidays.value = {}
+  try {
+    const { data } = await api.get('/santri-presence/izin/holidays', { params: { month }, cache: false, background: true })
+    if (active) calendarHolidays.value = data.holidays || {}
+  } catch {
+    // The current izin window still uses the schedule returned by the izin list.
+  }
+}, { immediate: true })
 const monthTitle = computed(() => `${MONTHS_FULL[calMonth.value]} ${calYear.value}`)
 
 const calendarCells = computed(() => {
@@ -1047,6 +1077,7 @@ const calendarCells = computed(() => {
       day: dt.getUTCDate(),
       inMonth: dt.getUTCMonth() === m,
       isWeekend: wd === 0 || wd === 6,
+      holiday: calendarHoliday(iso),
       izinCount,
       sakitCount,
       total: items.length,
@@ -1057,6 +1088,7 @@ const calendarCells = computed(() => {
 
 function cellAriaLabel(cell) {
   const base = longDayLabel(cell.iso)
+  if (cell.holiday) return `${base}, ${holidayDetail(cell.holiday)}`
   if (!cell.total) return `${base}, tidak ada izin`
   return `${base}, ${cell.total} santri izin atau sakit`
 }
@@ -1185,7 +1217,9 @@ function closeComposer() {
   composerOpen.value = false
 }
 
-const effectiveDates = computed(() => {
+const holidayForForm = (date) => izinHolidays.value[date]?.all || izinHolidays.value[date]?.[form.value.slot]
+const openDaysForForm = computed(() => availableDays.value.filter((date) => !holidayForForm(date)))
+const candidateDates = computed(() => {
   if (presetMode.value === 'range') {
     const start = form.value.startDate
     const end = form.value.endDate
@@ -1203,6 +1237,8 @@ const effectiveDates = computed(() => {
   }
   return [...form.value.dates].sort()
 })
+const effectiveDates = computed(() => candidateDates.value.filter((date) => !holidayForForm(date)))
+const skippedHolidays = computed(() => candidateDates.value.filter(holidayForForm))
 
 const composerOverlaps = computed(() => {
   if (!form.value.santriId || !effectiveDates.value.length) return []
@@ -1233,7 +1269,7 @@ function prefillFromOverlap(existing) {
 
 function applyPreset(key) {
   presetMode.value = key
-  const days = availableDays.value
+  const days = openDaysForForm.value
   if (key === '1d') form.value.dates = days.slice(0, 1)
   else if (key === '2d') form.value.dates = days.slice(0, 2)
   else if (key === '3d') form.value.dates = days.slice(0, 3)
@@ -1243,6 +1279,10 @@ function applyPreset(key) {
     form.value.endDate = days[Math.min(2, days.length - 1)] || today.value
   }
 }
+
+watch(() => form.value.slot, () => {
+  if (composerOpen.value && ['1d', '2d', '3d', '5d'].includes(presetMode.value)) applyPreset(presetMode.value)
+})
 
 function toggleDate(d) {
   const cur = form.value.dates
@@ -1293,6 +1333,7 @@ async function load({ quiet = false } = {}) {
       }
     }
     availableDays.value = Array.isArray(data.days) ? data.days : []
+    izinHolidays.value = data.holidays || {}
     santriList.value = Array.isArray(data.santri) ? data.santri : []
     izinList.value = Array.isArray(data.list) ? data.list : []
 
@@ -1372,6 +1413,7 @@ async function submitIzin(forceReplace = false) {
     composerOpen.value = false
   } catch (err) {
     const resp = err.response?.data || {}
+    if (resp.code === 'IZIN_HOLIDAY') await load({ quiet: true })
     if (err.response?.status === 409 && resp.code === 'DUPLICATE_IZIN' && !replace) {
       await load({ quiet: true })
       const ok = await ask({
@@ -1463,6 +1505,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.iz-cal-holiday {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #805016;
+}
+.iz-cal-cell.is-selected .iz-cal-holiday {
+  color: #ffe1a5;
+}
+.iz-day-chip:disabled {
+  cursor: not-allowed;
+  background: #fff7e5;
+  color: #805016;
+}
 .iz {
   color: #0b3b2a;
 }
