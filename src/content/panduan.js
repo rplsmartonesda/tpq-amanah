@@ -1025,6 +1025,7 @@ const ADMIN = {
       title: 'Santri & Wali',
       items: [
         { label: 'Kelola Santri', to: '/dashboard/santri', desc: 'Tambah, ubah jilid/status, nonaktifkan santri; riwayat naik jilid.' },
+        { label: 'Sinergi YPAY', to: '/dashboard/ypay', desc: 'Sinkronisasi anak binaan YPAY (yatim & dhuafa), kelengkapan biodata, daftar belum terhubung, dan rekap SPP kolektif bulanan.' },
         { label: 'Pendaftaran', to: '/dashboard/pendaftaran', desc: 'Pendaftar online, jadwal, terima santri; "Daftarkan langsung" untuk yang datang ke TPQ.' },
         { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Verifikasi data ananda, kode tautan, tautkan nomor wali, wali tertaut.' },
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Nomor wali tertaut, chat atau telepon.' },

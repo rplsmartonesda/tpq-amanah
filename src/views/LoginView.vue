@@ -214,6 +214,7 @@ import api from "@/services/api";
 import { normalizePhone, displayPhone } from "@/utils/santriProfile";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { homeRouteForRole, isYpayRoutePath, YPAY_DASHBOARD_PATH } from "@/utils/ypayAccess";
 import { prefetchWhenIdle } from "@/utils/prefetch";
 import OrnamentRule from "@/components/landing/OrnamentRule.vue";
 import "@/styles/landing.css";
@@ -321,7 +322,14 @@ const handleCredentialsLogin = async () => {
   );
 
   if (result.success) {
-    router.push(getSafeRedirect());
+    if (authStore.user?.role === "operator_ypay") {
+      router.push(YPAY_DASHBOARD_PATH);
+    } else {
+      const target = getSafeRedirect();
+      router.push(
+        target === "/dashboard" ? homeRouteForRole(authStore.user?.role) : isYpayRoutePath(target) && authStore.user?.role !== "admin" ? "/dashboard" : target,
+      );
+    }
   } else {
     error.value = result.error;
   }

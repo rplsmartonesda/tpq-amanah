@@ -68,8 +68,9 @@
       </div>
 
       <nav class="sidebar-nav" @scroll="hideTooltip">
-        <!-- Beranda / Utama -->
+        <!-- Beranda / Utama (disembunyikan untuk operator_ypay agar hanya menampilkan menu Sinergi YPAY) -->
         <router-link
+          v-if="!isOperatorYpay"
           to="/dashboard"
           class="sidebar-link"
           exact-active-class="active"
@@ -126,9 +127,9 @@
 
       <div class="sidebar-footer">
         <router-link
+          v-if="user && !isOperatorYpay"
           to="/dashboard/profile"
           class="sidebar-user"
-          v-if="user"
           :title="sidebarCollapsed ? `${user.displayName} (${getRoleLabel(user.role)})` : 'Lihat & Edit Profil'"
           @mouseenter="showTooltip($event, `${user.displayName} · ${getRoleLabel(user.role)}`)"
           @focus="showTooltip($event, `${user.displayName} · ${getRoleLabel(user.role)}`)"
@@ -143,6 +144,19 @@
             <span class="sidebar-user-role">{{ getRoleLabel(user.role) }}</span>
           </div>
         </router-link>
+        <div
+          v-else-if="user"
+          class="sidebar-user"
+          :title="`${user.displayName} (${getRoleLabel(user.role)})`"
+        >
+          <div class="sidebar-user-avatar-placeholder">
+            {{ getInitials(user.displayName) }}
+          </div>
+          <div class="sidebar-user-info">
+            <span class="sidebar-user-name">{{ user.displayName }}</span>
+            <span class="sidebar-user-role">{{ getRoleLabel(user.role) }}</span>
+          </div>
+        </div>
         <button
           type="button"
           class="sidebar-logout"
@@ -191,10 +205,10 @@
       </div>
     </main>
 
-    <!-- Phone frame for admin and guru: top bar (context), bottom bar (main places) and the Menu sheet -->
+    <!-- Phone frame for admin, guru, and operator_ypay -->
     <MobileChrome
       :groups="menuGroups"
-      :role="isAdmin ? 'admin' : 'guru'"
+      :role="isAdmin ? 'admin' : isOperatorYpay ? 'operator_ypay' : 'guru'"
       :user="user"
       :badges="badges"
       :badge-labels="BADGE_LABEL"
@@ -223,6 +237,7 @@ import PageSkeleton from "@/components/PageSkeleton.vue";
 import api from "@/services/api";
 import { prefetchDashboardRoutes } from "@/utils/prefetch";
 import { useTpqIdentity } from "@/composables/useTpqIdentity";
+import { OPERATOR_YPAY_MENU_GROUPS, YPAY_MENU_ICON } from "@/utils/ypayAccess";
 
 const logoUrl = new URL("@/assets/logo-sm.png", import.meta.url).href;
 
@@ -235,8 +250,9 @@ const announcementStore = useAnnouncementStore();
 const user = computed(() => authStore.user);
 const isAdmin = computed(() => authStore.isAdmin);
 const isGuru = computed(() => authStore.isGuru);
+const isOperatorYpay = computed(() => authStore.isOperatorYpay);
 
-const { name: pageTransition, onBeforeLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : "guru") });
+const { name: pageTransition, onBeforeLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : isOperatorYpay.value ? "operator_ypay" : "guru") });
 
 // Pages a guru can be given as "akses khusus" (feature ids: backend utils/guru_features.js; routes: meta.feature)
 const SPECIAL_MENUS = [
@@ -273,6 +289,7 @@ const ICON = {
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />',
   grad: '<path d="M22 10 12 5 2 10l10 5 10-5Z" /><path d="M6 12v5c3 2 9 2 12 0v-5" />',
   gallery: '<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" />',
+  ypay: YPAY_MENU_ICON,
 }
 // Panduan: its own small group, never folded by default (a new release shows its badge right there)
 const BANTUAN = { key: 'bantuan', title: 'Bantuan', items: [{ to: '/dashboard/panduan', label: 'Panduan', icon: ICON.book, badge: 'panduan' }] }
@@ -282,6 +299,7 @@ const ADMIN_GROUPS = [
     title: 'Santri & Wali',
     items: [
       { to: '/dashboard/santri', label: 'Kelola Santri', icon: ICON.santri },
+      { to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
       { to: '/dashboard/pendaftaran', label: 'Pendaftaran', icon: ICON.daftar, badge: 'pendaftaran' },
       { to: '/dashboard/wali-santri', label: 'Data Wali Santri', icon: ICON.wali, badge: 'wali' },
       { to: '/dashboard/hubungi-wali', label: 'Hubungi Wali', icon: ICON.phone },
@@ -332,6 +350,7 @@ const ADMIN_GROUPS = [
   },
 ]
 const menuGroups = computed(() => {
+  if (isOperatorYpay.value) return OPERATOR_YPAY_MENU_GROUPS
   if (isAdmin.value) return [...ADMIN_GROUPS, BANTUAN]
   if (!isGuru.value) return []
   const groups = [
@@ -478,6 +497,7 @@ const getRoleLabel = (role) => {
   const labels = {
     admin: "Administrator",
     guru: "Guru",
+    operator_ypay: "Operator YPAY",
     santri: "Santri",
   };
   return labels[role] || role;
@@ -563,11 +583,13 @@ onBeforeUnmount(() => {
 });
 
 onMounted(() => {
-  if (authStore.isAuthenticated && !announcementStore.fetched) {
+  if (authStore.isAuthenticated && !isOperatorYpay.value && !announcementStore.fetched) {
     announcementStore.fetchActive();
   }
-  prefetchDashboardRoutes(router, authStore.user?.role);
-  if (authStore.isAuthenticated) loadTpqIdentity();
+  if (!isOperatorYpay.value) {
+    prefetchDashboardRoutes(router, authStore.user?.role);
+    if (authStore.isAuthenticated) loadTpqIdentity();
+  }
   if (seesRegistrations.value) refreshRegistrations({ force: true });
   if (isAdmin.value || isGuru.value) refreshWali({ force: true });
   if (isAdmin.value) refreshFeedback({ force: true });

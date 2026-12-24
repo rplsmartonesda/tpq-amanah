@@ -5,7 +5,7 @@
     <button v-if="deep" type="button" class="mc-icon-btn" aria-label="Kembali" @click="goBack">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
     </button>
-    <router-link v-else to="/dashboard" class="mc-logo" aria-label="Ke beranda dashboard">
+    <router-link v-else :to="isOperatorYpay ? '/dashboard/ypay' : '/dashboard'" class="mc-logo" aria-label="Ke beranda dashboard">
       <img :src="logoUrl" alt="" width="34" height="34" />
     </router-link>
 
@@ -16,10 +16,13 @@
       </Transition>
     </div>
 
-    <router-link to="/dashboard/profile" class="mc-avatar-link" aria-label="Profil saya">
+    <router-link v-if="!isOperatorYpay" to="/dashboard/profile" class="mc-avatar-link" aria-label="Profil saya">
       <img v-if="user?.photoURL" :src="user.photoURL" alt="" class="mc-avatar" />
       <span v-else class="mc-avatar mc-avatar-initials">{{ initials }}</span>
     </router-link>
+    <span v-else class="mc-avatar-link" aria-hidden="true">
+      <span class="mc-avatar mc-avatar-initials">{{ initials }}</span>
+    </span>
   </header>
 
   <!-- Bottom bar: the few places used all day, within thumb reach; everything else is under "Menu" (BubbleNav.vue) -->
@@ -39,7 +42,7 @@
               <h2 id="mc-sheet-title">{{ user?.displayName }}</h2>
               <p>{{ roleLabel }}</p>
             </div>
-            <router-link to="/dashboard/profile" class="mc-pill" @click="closeSheet">Profil</router-link>
+            <router-link v-if="!isOperatorYpay" to="/dashboard/profile" class="mc-pill" @click="closeSheet">Profil</router-link>
             <button type="button" class="mc-icon-btn is-dark" aria-label="Tutup menu" @click="closeSheet">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </button>
@@ -105,7 +108,8 @@ const router = useRouter()
 const logoUrl = new URL('@/assets/logo-sm.png', import.meta.url).href
 
 const isAdmin = computed(() => props.role === 'admin')
-const roleLabel = computed(() => (isAdmin.value ? 'Administrator' : 'Guru'))
+const isOperatorYpay = computed(() => props.role === 'operator_ypay')
+const roleLabel = computed(() => (isAdmin.value ? 'Administrator' : isOperatorYpay.value ? 'Operator YPAY' : 'Guru'))
 const initials = computed(() =>
   String(props.user?.displayName || 'U')
     .split(' ')
@@ -127,6 +131,7 @@ const ICON = {
   kbm: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />',
   check: '<path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />',
   absenSantri: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" />',
+  ypay: '<path d="M12 21s-7-4.5-9-9a5.4 5.4 0 0 1 9-5.8A5.4 5.4 0 0 1 21 12c-2 4.5-9 9-9 9z" />',
   menu: '<rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />',
 }
 const MENU = { key: 'menu', label: 'Menu', icon: ICON.menu, sheet: true }
@@ -145,8 +150,12 @@ const NAV = {
     { key: 'absen-santri', to: '/dashboard/absen-santri', label: 'Santri', icon: ICON.absenSantri },
     MENU,
   ],
+  operator_ypay: [
+    { key: 'ypay', to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
+    MENU,
+  ],
 }
-const navItems = computed(() => (isAdmin.value ? NAV.admin : NAV.guru))
+const navItems = computed(() => (isAdmin.value ? NAV.admin : isOperatorYpay.value ? NAV.operator_ypay : NAV.guru))
 const isNavActive = (item) => (item.exact ? route.path === item.to : isActive(item.to))
 
 // Which tab the bubble sits in: the page's tab, or Menu while its sheet is open (none for a page that is in no tab)

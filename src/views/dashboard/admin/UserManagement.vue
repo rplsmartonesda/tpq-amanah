@@ -32,7 +32,7 @@
         <div class="pp-main">
           <span class="pp-name">
             {{ u.displayName || '(tanpa nama)' }}
-            <span class="pp-pill" :class="`is-${u.role === 'admin' ? 'admin' : u.role === 'guru' ? 'guru' : 'idle'}`">{{ roleLabel(u.role) }}</span>
+            <span class="pp-pill" :class="`is-${u.role === 'admin' ? 'admin' : u.role === 'guru' ? 'guru' : u.role === 'operator_ypay' ? 'info' : 'idle'}`">{{ roleLabel(u.role) }}</span>
             <span v-if="isMe(u)" class="pp-pill is-info">Akun Antum</span>
           </span>
           <span class="pp-sub">@{{ u.username || '-' }}</span>
@@ -80,7 +80,7 @@
               <div class="pp-segment" role="group" aria-label="Peran">
                 <button v-for="r in ROLES" :key="r.id" type="button" :aria-pressed="form.role === r.id" :disabled="sheet.mode === 'edit' && isMe(sheet.user)" @click="form.role = r.id">{{ r.label }}</button>
               </div>
-              <p class="pp-help">{{ form.role === 'admin' ? 'Admin bisa membuka dan mengubah semua menu.' : 'Guru membuka KBM, absen, dan santri jilidnya. Akses tambahan lewat "Akses khusus".' }}<template v-if="sheet.mode === 'edit' && isMe(sheet.user)"> Peran akun Antum sendiri tidak bisa diubah di sini.</template></p>
+              <p class="pp-help">{{ form.role === 'admin' ? 'Admin bisa membuka dan mengubah semua menu.' : form.role === 'operator_ypay' ? 'Operator YPAY hanya bisa mengakses menu Sinergi YPAY (sinkronisasi binaan, kelengkapan biodata, daftar belum terhubung, dan rekap SPP kolektif).' : 'Guru membuka KBM, absen, dan santri jilidnya. Akses tambahan lewat "Akses khusus".' }}<template v-if="sheet.mode === 'edit' && isMe(sheet.user)"> Peran akun Antum sendiri tidak bisa diubah di sini.</template></p>
             </div>
             <div class="pp-field">
               <label for="ua-name" class="pp-label">Nama lengkap</label>
@@ -169,7 +169,11 @@ const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const ROLES = [{ id: 'guru', label: 'Guru' }, { id: 'admin', label: 'Admin' }]
+const ROLES = [
+  { id: 'guru', label: 'Guru' },
+  { id: 'admin', label: 'Admin' },
+  { id: 'operator_ypay', label: 'Operator YPAY' },
+]
 // who is signed in (username sign-in: the store's user, not a Firebase user)
 const myId = computed(() => authStore.user?.id || authStore.user?.uid || '')
 const isMe = (u) => !!myId.value && u.id === myId.value
@@ -182,22 +186,27 @@ const filterRole = ref('')
 const searchQuery = ref('')
 
 const initials = (name) => String(name || 'U').split(/\s+/).filter(Boolean).map((n) => n[0]).join('').toUpperCase().slice(0, 2)
-const roleLabel = (role) => ({ admin: 'Admin', guru: 'Guru', santri: 'Santri' }[role] || role || '-')
+const roleLabel = (role) => ({ admin: 'Admin', guru: 'Guru', operator_ypay: 'Operator YPAY', santri: 'Santri' }[role] || role || '-')
 // what was given (an old id read as what it became: "Export PDF" is part of "Rekap Absensi"); unknown ids are not shown
 const givenOf = (u) => withAliases(u.permissions?.features || []).filter((id) => features.value.some((f) => f.id === id))
 const featureNames = (u) => givenOf(u).map((id) => features.value.find((f) => f.id === id).label)
 
 const roleFilters = computed(() => {
   const count = (r) => users.value.filter((u) => u.role === r).length
-  const list = [{ id: '', label: 'Semua', count: users.value.length }, { id: 'guru', label: 'Guru', count: count('guru') }, { id: 'admin', label: 'Admin', count: count('admin') }]
-  const others = users.value.filter((u) => !['guru', 'admin'].includes(u.role)).length
+  const list = [
+    { id: '', label: 'Semua', count: users.value.length },
+    { id: 'guru', label: 'Guru', count: count('guru') },
+    { id: 'admin', label: 'Admin', count: count('admin') },
+    { id: 'operator_ypay', label: 'Operator YPAY', count: count('operator_ypay') },
+  ]
+  const others = users.value.filter((u) => !['guru', 'admin', 'operator_ypay'].includes(u.role)).length
   if (others) list.push({ id: 'other', label: 'Lainnya', count: others })
   return list
 })
 const filteredUsers = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return users.value
-    .filter((u) => !filterRole.value || (filterRole.value === 'other' ? !['guru', 'admin'].includes(u.role) : u.role === filterRole.value))
+    .filter((u) => !filterRole.value || (filterRole.value === 'other' ? !['guru', 'admin', 'operator_ypay'].includes(u.role) : u.role === filterRole.value))
     .filter((u) => !q || String(u.displayName || '').toLowerCase().includes(q) || String(u.username || '').toLowerCase().includes(q))
     .sort((a, b) => (a.role === b.role ? 0 : a.role === 'admin' ? -1 : b.role === 'admin' ? 1 : 0) || String(a.displayName || '').localeCompare(String(b.displayName || '')))
 })
@@ -250,7 +259,7 @@ function openCreate(role = 'guru') {
 function openEdit(u) {
   sheetError.value = ''
   showPass.value = false
-  form.value = { displayName: u.displayName || '', username: u.username || '', password: '', role: ['guru', 'admin'].includes(u.role) ? u.role : 'guru' }
+  form.value = { displayName: u.displayName || '', username: u.username || '', password: '', role: ['guru', 'admin', 'operator_ypay'].includes(u.role) ? u.role : 'guru' }
   sheet.value = { mode: 'edit', user: u }
 }
 function closeSheet() {
