@@ -271,10 +271,10 @@ function stackParts(s) {
     .filter((p) => p.n > 0)
     .map((p) => ({ key: p.key, pct: (p.n / whole) * 100 }))
 }
-// the sesi has started (Sore 15:00, Malam 18:00 WIB): only then is "no PJ yet" worth saying
+// the sesi has started (Sore 15:30, Malam 18:00 WIB): only then is "no PJ yet" worth saying
 const sesiStarted = (key) => {
   const t = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(11, 16)
-  return t >= (key === 'wave_2' ? '18:00' : '15:00')
+  return t >= (key === 'wave_2' ? '18:00' : '15:30')
 }
 const stackLabel = (s) => `${s.hadir} hadir, ${s.izin} izin, ${s.sakit} sakit, ${s.alfa} alfa, ${s.notRecorded} belum dicatat`
 // the same numbers as "Per jilid" (active santri, until today)

@@ -1599,7 +1599,7 @@
                       d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                     />
                   </svg>
-                  <span>Senin s/d Jumat (5 Hari Aktif)</span>
+                  <span>Senin–Rabu &amp; Jumat: At-Tartil · Kamis Malam: Yasin &amp; Tahlil</span>
                 </div>
               </div>
             </div>
@@ -1644,7 +1644,7 @@
           </template>
         </SectionHeading>
 
-        <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div
             v-for="teacher in teachers"
             :key="teacher.id"
@@ -1669,11 +1669,19 @@
               </div>
             </div>
 
-            <span
-              class="inline-block px-3 py-1 mb-3 text-[11px] font-bold border rounded-full border-amber-700/30 text-amber-900 bg-amber-50"
-            >
-              {{ teacher.badge }}
-            </span>
+            <div class="flex flex-wrap items-center justify-center gap-1.5 mb-3">
+              <span
+                class="inline-block px-3 py-1 text-[11px] font-bold border rounded-full border-amber-700/30 text-amber-900 bg-amber-50"
+              >
+                {{ teacher.badge }}
+              </span>
+              <span
+                v-if="teacher.hasSyahadah"
+                class="inline-block px-2.5 py-1 text-[11px] font-bold border rounded-full border-emerald-700/30 text-emerald-900 bg-emerald-50"
+              >
+                Bersyahadah PGPQ
+              </span>
+            </div>
 
             <h3 class="text-lg font-bold lp-ink mb-0.5">{{ teacher.name }}</h3>
             <p class="mb-3 text-xs font-semibold text-amber-800">
@@ -2316,8 +2324,8 @@ const hasAnimated = ref(false);
 const counterTimers = [];
 
 const stats = ref([
-  { rawValue: 80, suffix: "+", displayValue: "80+", label: "Santri Aktif" },
-  { rawValue: 6, suffix: "", displayValue: "6", label: "Asatidz Pembimbing" },
+  { rawValue: 76, suffix: "", displayValue: "76", label: "Santri Aktif" },
+  { rawValue: 8, suffix: "", displayValue: "8", label: "Asatidz Pembimbing" },
   { rawValue: 10, suffix: "+", displayValue: "10+", label: "Tahun Pengabdian" },
   {
     rawValue: 100,
@@ -2418,94 +2426,152 @@ const inferSesiFromClasses = (classIds = []) => {
   return hasMalam ? "Sesi Malam" : "Sesi Sore";
 };
 
-// 6 Guru with lightweight WebP photos (<15KB each), synced automatically with Kelola Pengajar jilid assignments
-const fetchTeachers = async () => {
-  const defaults = [
-    {
-      id: 1,
-      matchKey: "riski",
-      name: "Ustadz Riski",
-      roleBase: "Kepala Lembaga TPQ",
-      position: "Kepala Lembaga TPQ · Sesi Malam",
-      bio: "Berpengalaman membina pendidikan Al-Qur'an, transisi ke mushaf, dan tahsin bersanad lebih dari 10 tahun.",
-      photoURL: "/guru/riski.webp",
-      badge: "Pengampu Jilid 6",
-    },
-    {
-      id: 2,
-      matchKey: "aini",
-      name: "Ustadzah Aini",
-      roleBase: "Pembimbing Al-Qur'an & Tahfidz",
-      position: "Pembimbing Al-Qur'an & Tahfidz · Sesi Malam",
-      bio: "Mendampingi santri kelas Al-Qur'an besar dan Marhalah dengan bimbingan tartil, kelancaran, dan hafalan yang sabar.",
-      photoURL: "/guru/aini.webp",
-      badge: "Pengampu Marhalah",
-    },
-    {
-      id: 3,
-      matchKey: "ella",
-      name: "Ustadzah Ella",
-      roleBase: "Koordinator Pendaftaran",
-      position: "Koordinator Pendaftaran · Sesi Sore",
-      bio: "Membimbing pengenalan huruf hijaiyah dasar hingga ritme mad thabi'i dengan pendekatan ramah dan telaten.",
-      photoURL: "/guru/ella.webp",
-      badge: "Pengampu Jilid 1 & 3",
-    },
-    {
-      id: 4,
-      matchKey: "annifa",
-      name: "Ustadzah Annifa",
-      roleBase: "Pengajar Huruf Sambung",
-      position: "Pengajar Huruf Sambung · Sesi Sore",
-      bio: "Telaten mendampingi santri merangkai huruf sambung dan pelafalan harakat kasrah serta dhammah dengan tepat.",
-      photoURL: "/guru/annifa.webp",
-      badge: "Pengampu Jilid 2",
-    },
-    {
-      id: 5,
-      matchKey: "febi",
-      name: "Ustadzah Febi",
-      roleBase: "Pengajar Tajwid & Qolqolah",
-      position: "Pengajar Tajwid & Qolqolah · Sesi Sore",
-      bio: "Membimbing ketepatan bacaan tanwin, huruf mati (sukun), serta pantulan qolqolah secara jernih dan terarah.",
-      photoURL: "/guru/febi.webp",
-      badge: "Pengampu Jilid 4",
-    },
-    {
-      id: 6,
-      matchKey: "nurul",
-      name: "Ustadz Nurul",
-      roleBase: "Pembina Tajwid & Ibadah",
-      position: "Pembina Tajwid & Ibadah · Sesi Malam",
-      bio: "Membimbing penerapan tasydid, idgham, dengung (ghunnah), serta pembiasaan adab dan praktik ibadah sehari-hari.",
-      photoURL: "/guru/nurul.webp",
-      badge: "Pengampu Jilid 5",
-    },
-  ];
-  teachers.value = defaults;
+// Curated profile metadata for active asatidz (used to enrich live API teachers and as safe offline fallback)
+const FALLBACK_TEACHERS = [
+  {
+    id: "riski",
+    matchKey: "riski",
+    name: "Ustadz Riski",
+    roleBase: "Kepala Lembaga TPQ",
+    position: "Kepala Lembaga TPQ · Sesi Malam",
+    bio: "Berpengalaman membina pendidikan Al-Qur'an, transisi ke mushaf, dan tahsin metode At-Tartil secara telaten.",
+    photoURL: "/guru/riski.webp",
+    badge: "Pengampu Jilid 6",
+    hasSyahadah: true,
+  },
+  {
+    id: "aini",
+    matchKey: "aini",
+    name: "Ustadzah Aini",
+    roleBase: "Pembimbing Al-Qur'an & Tahfidz",
+    position: "Pembimbing Al-Qur'an & Tahfidz · Sesi Malam",
+    bio: "Mendampingi santri kelas Al-Qur'an besar dan Marhalah dengan bimbingan tartil, kelancaran, dan hafalan yang sabar.",
+    photoURL: "/guru/aini.webp",
+    badge: "Pengampu Marhalah",
+    hasSyahadah: true,
+  },
+  {
+    id: "ella",
+    matchKey: "ella",
+    name: "Ustadzah Ella",
+    roleBase: "Koordinator Pendaftaran",
+    position: "Koordinator Pendaftaran · Sesi Sore",
+    bio: "Membimbing pengenalan huruf hijaiyah dasar hingga ritme mad thabi'i dengan pendekatan ramah dan telaten.",
+    photoURL: "/guru/ella.webp",
+    badge: "Pengampu Jilid 1 & 3",
+    hasSyahadah: true,
+  },
+  {
+    id: "febi",
+    matchKey: "febi",
+    name: "Ustadzah Febi",
+    roleBase: "Pengajar Tajwid & Qolqolah",
+    position: "Pengajar Tajwid & Qolqolah · Sesi Sore",
+    bio: "Membimbing ketepatan bacaan tanwin, huruf mati (sukun), serta pantulan qolqolah secara jernih dan terarah.",
+    photoURL: "/guru/febi.webp",
+    badge: "Pengampu Jilid 4",
+    hasSyahadah: true,
+  },
+  {
+    id: "nurul",
+    matchKey: "nurul",
+    name: "Ustadz Nurul",
+    roleBase: "Pembina Tajwid & Ibadah",
+    position: "Pembina Tajwid & Ibadah · Sesi Malam",
+    bio: "Membimbing penerapan tasydid, idgham, dengung (ghunnah), serta pembiasaan adab dan praktik ibadah sehari-hari.",
+    photoURL: "/guru/nurul.webp",
+    badge: "Pengampu Jilid 5",
+    hasSyahadah: false,
+  },
+  {
+    id: "annifa",
+    matchKey: "annifa",
+    name: "Ustadzah Annifa",
+    roleBase: "Pengajar Huruf Sambung",
+    position: "Pengajar Huruf Sambung · Sesi Sore",
+    bio: "Telaten mendampingi santri merangkai huruf sambung dan pelafalan harakat kasrah serta dhammah dengan tepat.",
+    photoURL: "/guru/annifa.webp",
+    badge: "Pengampu Jilid 2",
+    hasSyahadah: false,
+  },
+  {
+    id: "bilqis",
+    matchKey: "bilqis",
+    name: "Ustadzah Bilqis",
+    roleBase: "Pengajar At-Tartil",
+    position: "Pengajar At-Tartil · TPQ Amanah",
+    bio: "Mendampingi santri melatih kefasihan makhraj, kelancaran bacaan harian, dan pembiasaan adab mengaji dengan penuh kasih sayang.",
+    photoURL: null,
+    badge: "Pengajar TPQ Amanah",
+    hasSyahadah: false,
+  },
+  {
+    id: "aminulloh",
+    matchKey: "aminulloh",
+    name: "Ustadz Aminulloh",
+    roleBase: "Pengajar At-Tartil & Pembinaan Ibadah",
+    position: "Pengajar At-Tartil & Pembinaan Ibadah · TPQ Amanah",
+    bio: "Membimbing tahsin bacaan Al-Qur'an, pendalaman tajwid, serta penguatan adab dan pembiasaan ibadah santri.",
+    photoURL: null,
+    badge: "Pengajar TPQ Amanah",
+    hasSyahadah: false,
+  },
+];
 
-  // Non-blocking sync: if Admin updates a guru's jilid in Kelola Pengajar, reflect it automatically on the badge & sesi
+const GENERIC_POSITIONS = new Set(["", "pengajar", "guru"]);
+const GENERIC_BIOS = new Set(["", "guru tpq amanah"]);
+
+// Render dynamic teacher cards from backend API (/content/guru/list), enriched with curated metadata and safe 8-teacher fallback
+const fetchTeachers = async () => {
+  teachers.value = FALLBACK_TEACHERS;
+
   try {
     const { data } = await api.get("/content/guru/list");
     if (!Array.isArray(data) || !data.length) return;
-    teachers.value = defaults.map((t) => {
-      const live = data.find((g) =>
-        String(g.name || "")
-          .toLowerCase()
-          .includes(t.matchKey),
+
+    const findCurated = (guru) => {
+      const nameLower = String(guru?.name || "").toLowerCase();
+      const idLower = String(guru?.id || "").toLowerCase();
+      return FALLBACK_TEACHERS.find(
+        (item) => nameLower.includes(item.matchKey) || idLower.includes(item.matchKey),
       );
-      if (!live || !Array.isArray(live.classIds) || !live.classIds.length)
-        return t;
-      const badge = formatJilidBadge(live.classIds);
-      const sesi = inferSesiFromClasses(live.classIds);
+    };
+
+    const dynamicTeachers = data.map((live, idx) => {
+      const curated = findCurated(live);
+      const classIds = Array.isArray(live.classIds) ? live.classIds : [];
+      const liveBadge = formatJilidBadge(classIds);
+      const liveSesi = inferSesiFromClasses(classIds);
+      const rawPos = String(live.position || "").trim();
+      const rawBio = String(live.bio || "").trim();
+      const roleBase = !GENERIC_POSITIONS.has(rawPos.toLowerCase())
+        ? rawPos
+        : curated?.roleBase || "Pengajar TPQ Amanah";
+      const position = liveSesi
+        ? (roleBase.includes("Sesi") ? roleBase : `${roleBase} · ${liveSesi}`)
+        : (!GENERIC_POSITIONS.has(rawPos.toLowerCase()) ? rawPos : curated?.position || "Pengajar TPQ Amanah");
+      const bio = !GENERIC_BIOS.has(rawBio.toLowerCase())
+        ? rawBio
+        : curated?.bio || "Membimbing santri belajar membaca Al-Qur'an dengan metode At-Tartil secara sabar dan terarah.";
+
       return {
-        ...t,
-        badge: badge || t.badge,
-        position: sesi ? `${t.roleBase} · ${sesi}` : t.position,
+        id: live.id || curated?.id || `guru-${idx}`,
+        name: live.name || curated?.name || "Pengajar TPQ",
+        position,
+        bio,
+        photoURL: live.photoURL || curated?.photoURL || null,
+        badge: liveBadge || curated?.badge || "Pengajar TPQ Amanah",
+        hasSyahadah: Boolean(live.hasSyahadah || curated?.hasSyahadah),
+        _sortIndex: curated ? FALLBACK_TEACHERS.indexOf(curated) : FALLBACK_TEACHERS.length + idx,
       };
     });
+
+    dynamicTeachers.sort(
+      (a, b) => a._sortIndex - b._sortIndex || a.name.localeCompare(b.name, "id"),
+    );
+    teachers.value = dynamicTeachers;
   } catch {
-    // Keep accurate defaults silently
+    // Keep safe 8-asatidz fallback silently
   }
 };
 

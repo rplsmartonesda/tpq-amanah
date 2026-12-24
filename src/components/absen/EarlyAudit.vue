@@ -9,7 +9,7 @@
     </button>
     <div v-if="open" id="ea-body">
       <p class="ea-lead">
-        Absen ini disimpan sebelum ngaji dimulai (Sore 15.00, Malam 18.00), jadi mungkin belum sesuai kenyataan.
+        Absen ini disimpan sebelum ngaji dimulai (Sore 15.30, Malam 18.00), jadi mungkin belum sesuai kenyataan.
         <strong>Kosongkan</strong> membuat santri kembali "belum dicatat"; bila kabar alfa sudah terkirim, wali otomatis mendapat pesan
         pembatalan. <strong>Biarkan</strong> menandainya sudah dicek.
       </p>
