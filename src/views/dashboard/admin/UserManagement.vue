@@ -35,7 +35,7 @@
             <span class="pp-pill" :class="`is-${u.role === 'admin' ? 'admin' : u.role === 'guru' ? 'guru' : u.role === 'operator_ypay' ? 'info' : 'idle'}`">{{ roleLabel(u.role) }}</span>
             <span v-if="isMe(u)" class="pp-pill is-info">Akun Antum</span>
           </span>
-          <span class="pp-sub">@{{ u.username || '-' }}</span>
+          <span class="pp-sub">@{{ u.username || '-' }}<template v-if="u.phone"> · WA: {{ u.phone }}</template></span>
           <span v-if="u.role === 'guru' && jilidOf(u)" class="pp-sub">Jilid diampu: {{ jilidOf(u) }}</span>
           <span v-else-if="u.role === 'guru' && scopesLoaded" class="pp-sub is-warn">
             Jilid belum ditetapkan di <router-link to="/dashboard/teachers">Kelola Pengajar</router-link>: belum bisa memverifikasi data wali, kabarnya langsung ke admin
@@ -91,6 +91,11 @@
               <input id="ua-username" v-model="form.username" class="pp-input" type="text" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"
                 placeholder="Contoh: aini" @input="form.username = form.username.toLowerCase().replace(/\s/g, '')" />
               <p class="pp-help">Huruf kecil atau angka, tanpa spasi. Dipakai untuk masuk.</p>
+            </div>
+            <div class="pp-field">
+              <label for="ua-phone" class="pp-label">No. WhatsApp <small>(opsional — untuk notifikasi real-time)</small></label>
+              <input id="ua-phone" v-model="form.phone" class="pp-input" type="tel" maxlength="20" autocomplete="off" placeholder="Contoh: 0812xxxxxxxx" />
+              <p v-if="form.role === 'operator_ypay'" class="pp-help">Dipakai untuk menerima notifikasi WA saat pengajuan anak binaan YPAY disetujui atau ditanggapi Admin TPQ (Operator juga bisa mengatur sendiri di menu Sinergi YPAY).</p>
             </div>
             <div class="pp-field">
               <label for="ua-pass" class="pp-label">{{ sheet.mode === 'create' ? 'Password' : 'Password baru' }} <small v-if="sheet.mode === 'edit'">(kosongkan bila tidak diganti)</small></label>
@@ -241,7 +246,7 @@ async function load() {
 
 /* ---- add / change */
 const sheet = ref(null) // { mode: 'create' | 'edit', user?, done? }
-const form = ref({ displayName: '', username: '', password: '', role: 'guru' })
+const form = ref({ displayName: '', username: '', password: '', phone: '', role: 'guru' })
 const sheetError = ref('')
 const busy = ref(false)
 const showPass = ref(false)
@@ -252,14 +257,14 @@ function openCreate(role = 'guru') {
   sheetError.value = ''
   showPass.value = true
   copied.value = false
-  form.value = { displayName: '', username: '', password: '', role }
+  form.value = { displayName: '', username: '', password: '', phone: '', role }
   sheet.value = { mode: 'create' }
   nextTick(() => firstInput.value?.focus())
 }
 function openEdit(u) {
   sheetError.value = ''
   showPass.value = false
-  form.value = { displayName: u.displayName || '', username: u.username || '', password: '', role: ['guru', 'admin', 'operator_ypay'].includes(u.role) ? u.role : 'guru' }
+  form.value = { displayName: u.displayName || '', username: u.username || '', password: '', phone: u.phone || '', role: ['guru', 'admin', 'operator_ypay'].includes(u.role) ? u.role : 'guru' }
   sheet.value = { mode: 'edit', user: u }
 }
 function closeSheet() {
@@ -284,7 +289,13 @@ async function submitSheet() {
   busy.value = true
   try {
     if (sheet.value.mode === 'create') {
-      const { data } = await api.post('/users', { displayName: f.displayName, username: f.username, password: f.password, role: f.role })
+      const { data } = await api.post('/users', {
+        displayName: f.displayName,
+        username: f.username,
+        password: f.password,
+        phone: f.phone.trim() || undefined,
+        role: f.role,
+      })
       users.value = [...users.value, data]
       sheet.value = { mode: 'create', done: { displayName: data.displayName, username: data.username, password: f.password } }
       success(`Akun ${data.displayName} dibuat`)
@@ -294,8 +305,15 @@ async function submitSheet() {
       if (f.displayName.trim() !== (u.displayName || '')) payload.displayName = f.displayName.trim()
       if (f.username !== (u.username || '')) payload.username = f.username
       if (f.password) payload.password = f.password
-      if (Object.keys(payload).length) await api.patch(`/users/${u.id}/credentials`, payload)
-      Object.assign(u, { displayName: payload.displayName ?? u.displayName, username: payload.username ?? u.username })
+      if (f.phone.trim() !== String(u.phone || '').trim()) payload.phone = f.phone.trim()
+      if (Object.keys(payload).length) {
+        const res = await api.patch(`/users/${u.id}/credentials`, payload)
+        Object.assign(u, {
+          displayName: payload.displayName ?? u.displayName,
+          username: payload.username ?? u.username,
+          ...(res.data?.phone !== undefined ? { phone: res.data.phone } : {}),
+        })
+      }
       if (f.role !== u.role && !isMe(u)) {
         await api.patch(`/users/${u.id}/role`, { role: f.role })
         u.role = f.role

@@ -62,24 +62,29 @@ test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY (+
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items.length, 2);
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].to, "/dashboard/ypay");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].label, "Sinergi YPAY");
-  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].to, "/proker-2027");
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].to, "/dashboard/proker-2027");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].label, "Proker 2027");
 
   const layout = read("src/views/dashboard/DashboardLayout.vue");
   assert.ok(has(layout, "if (isOperatorYpay.value) return OPERATOR_YPAY_MENU_GROUPS"));
   assert.ok(has(layout, "{ to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay }"));
+  assert.ok(has(layout, "{ to: '/dashboard/proker-2027', label: 'Proker 2027', icon: ICON.doc }"));
+  assert.ok(has(layout, "<keep-alive :include=\"KEEP_ALIVE_VIEWS\">"));
+  assert.ok(has(layout, "@after-leave=\"onAfterLeave\""));
   assert.ok(has(layout, 'v-if="!isOperatorYpay" to="/dashboard"'));
   assert.ok(has(layout, "if (!isOperatorYpay.value)"));
 
   const mobile = read("src/components/MobileChrome.vue");
   assert.ok(has(mobile, "operator_ypay: ["));
   assert.ok(has(mobile, "{ key: 'ypay', to: '/dashboard/ypay', label: 'Sinergi YPAY'"));
+  assert.ok(has(mobile, "{ key: 'proker', to: '/dashboard/proker-2027', label: 'Proker 2027'"));
 
   const userMgmt = read("src/views/dashboard/admin/UserManagement.vue");
   assert.ok(has(userMgmt, "{ id: 'operator_ypay', label: 'Operator YPAY' }"));
 
   const routerSrc = read("src/router/index.js");
   assert.ok(has(routerSrc, 'path: "ypay"'));
+  assert.ok(has(routerSrc, 'path: "proker-2027"'));
   assert.ok(has(routerSrc, 'meta: { role: ["admin", "operator_ypay"] }'));
 });
 
@@ -90,8 +95,10 @@ test("YpayDashboardView utilities & component structure cover KPI cards, 3 tabs,
   assert.equal(binaanLabel("dhuafa_ypay"), "Dhuafa' YPAY");
   assert.equal(binaanLabel("reguler"), "Reguler");
   assert.equal(rosterStatusLabel("unlinked"), "Belum Terhubung");
+  assert.equal(rosterStatusLabel("pending_tpq"), "Menunggu ACC Admin");
   assert.equal(rosterStatusLabel("not_enrolled"), "Belum Mengaji");
   assert.equal(rosterStatusLabel("alumni"), "Alumni");
+  assert.equal(rosterStatusLabel("exited_ypay"), "Keluar YPAY");
   assert.equal(rosterStatusLabel("linked"), "Sudah Terhubung");
   assert.equal(missingFieldLabel("phone"), "No. WA Wali");
 
@@ -168,4 +175,51 @@ test("buildYpayMonthlyWorkbook generates styled .xlsx with Rp format, Grand Tota
   // Signature block present
   assert.match(String(sheet.getCell(12, 2).value), /Bendahara YPAY/);
   assert.match(String(sheet.getCell(12, 9).value), /Kepala TPQ/);
+});
+
+test("ypayCache (SWR): per-account localStorage isolation, instant peek, in-flight dedup, and full wipe on logout", async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    key: (i) => [...store.keys()][i] ?? null,
+    get length() {
+      return store.size;
+    },
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: globalThis.localStorage, configurable: true });
+
+  const cache = await import("../src/utils/ypayCache.js");
+  cache.clearYpayCache();
+
+  // Account A caches summary & deduplicates concurrent requests
+  cache.setYpayOwner("op-dila");
+  let fetchCalls = 0;
+  const fetcher = () =>
+    new Promise((resolve) => {
+      fetchCalls += 1;
+      setTimeout(() => resolve({ totalBinaanAktif: 14 }), 15);
+    });
+  const [a, b] = await Promise.all([
+    cache.fetchFreshYpay(cache.YPAY_CACHE_KEYS.summary, fetcher),
+    cache.fetchFreshYpay(cache.YPAY_CACHE_KEYS.summary, fetcher),
+  ]);
+  assert.equal(fetchCalls, 1, "concurrent fetches for same key share 1 request");
+  assert.equal(a.totalBinaanAktif, 14);
+  assert.equal(b.totalBinaanAktif, 14);
+  assert.equal(cache.peekYpay(cache.YPAY_CACHE_KEYS.summary)?.data?.totalBinaanAktif, 14);
+
+  // Switching to Account B hides Account A's cached data
+  cache.setYpayOwner("admin-riski");
+  assert.equal(cache.peekYpay(cache.YPAY_CACHE_KEYS.summary), null);
+
+  // Logout wipes everything cleanly
+  cache.clearYpayCache();
+  assert.equal(cache.peekYpay(cache.YPAY_CACHE_KEYS.summary), null);
+  assert.equal(cache.ypayRefreshingCount.value, 0);
+
+  // auth.js wipes ypayCache on logout
+  const authSrc = read("src/stores/auth.js");
+  assert.ok(has(authSrc, "clearYpayCache()"));
 });

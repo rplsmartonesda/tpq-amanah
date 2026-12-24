@@ -171,6 +171,13 @@ const routes = [
         meta: { role: ["admin", "operator_ypay"] },
       },
       {
+        path: "proker-2027",
+        name: "DashboardProker2027",
+        component: () => import("../views/Proker2027View.vue"),
+        props: { embedded: true },
+        meta: { role: ["admin", "guru", "operator_ypay"] },
+      },
+      {
         path: "admin-attendance",
         name: "AdminAttendance",
         component: () =>

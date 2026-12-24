@@ -2,12 +2,32 @@
   <div class="pp ypay-page">
     <header class="pp-head ypay-head ypay-no-print">
       <div class="ypay-head-copy">
-        <h1>Sinergi YPAY Amanah Sejahtera</h1>
+        <div class="ypay-title-row">
+          <h1>Sinergi YPAY Amanah Sejahtera</h1>
+          <span class="ypay-sync" :class="{ 'is-on': syncShown }" role="status" aria-live="polite">
+            <span class="ypay-sync-dot" aria-hidden="true"></span>
+            <span>{{ syncShown ? "Memperbarui…" : "" }}</span>
+          </span>
+        </div>
         <p>
           Sinkronisasi binaan YPAY (Yatim &amp; Dhuafa'), kelengkapan biodata, dan rekap SPP kolektif.
         </p>
       </div>
       <div class="ypay-head-actions">
+        <button
+          type="button"
+          class="pp-btn pp-btn-ghost ypay-profile-btn"
+          :class="{ 'is-needs-wa': isOperatorYpay && !myProfile.phone }"
+          title="Pengaturan profil & nomor WhatsApp notifikasi"
+          @click="openProfileModal"
+        >
+          <svg class="ypay-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span class="ypay-profile-label">{{ isOperatorYpay && !myProfile.phone ? "Atur No. WA" : "Profil &amp; WA" }}</span>
+          <span v-if="isOperatorYpay && !myProfile.phone" class="ypay-dot-warn" aria-hidden="true"></span>
+        </button>
         <button
           type="button"
           class="pp-btn pp-btn-ghost ypay-refresh-btn"
@@ -83,11 +103,19 @@
         </span>
       </button>
 
-      <button type="button" class="ypay-kpi ypay-kpi-btn" @click="activeTab = 'roster'">
+      <button type="button" class="ypay-kpi ypay-kpi-btn" :class="{ 'is-warn': (summary.pendingEnrollCount || 0) > 0 }" @click="jumpToRoster">
         <span class="ypay-kpi-label">Anak YPAY Belum Terhubung</span>
         <strong class="ypay-kpi-value">{{ summary.unlinkedRosterCount }}</strong>
         <span class="ypay-kpi-sub">
-          {{ summary.rosterBreakdown.unlinked }} perlu cek · {{ summary.rosterBreakdown.not_enrolled }} belum mengaji · {{ summary.rosterBreakdown.alumni }} alumni
+          <template v-if="(summary.pendingEnrollCount || 0) > 0">
+            <strong>{{ summary.pendingEnrollCount }} menunggu ACC Admin</strong> · {{ summary.rosterBreakdown.not_enrolled }} belum mengaji
+          </template>
+          <template v-else>
+            {{ summary.rosterBreakdown.unlinked }} perlu cek · {{ summary.rosterBreakdown.not_enrolled }} belum mengaji
+            <template v-if="(summary.rosterBreakdown.alumni || 0) + (summary.rosterBreakdown.exited_ypay || 0) > 0">
+              · {{ (summary.rosterBreakdown.alumni || 0) + (summary.rosterBreakdown.exited_ypay || 0) }} arsip
+            </template>
+          </template>
         </span>
       </button>
 
@@ -100,7 +128,7 @@
       </button>
     </section>
 
-    <!-- Navigation Tabs -->
+    <!-- Navigation Tabs (Icon-led segmented bar, clean 1-line on mobile) -->
     <nav class="ypay-tabs ypay-no-print" role="tablist" aria-label="Menu Sinergi YPAY">
       <button
         type="button"
@@ -110,9 +138,17 @@
         :class="{ 'is-active': activeTab === 'santri' }"
         @click="activeTab = 'santri'"
       >
+        <span class="ypay-tab-top">
+          <svg class="ypay-tab-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span class="ypay-tab-count">{{ santriBasePool.length }}</span>
+        </span>
         <span class="ypay-tab-full">Sinkronisasi Santri TPQ</span>
-        <span class="ypay-tab-short" aria-hidden="true">Santri TPQ</span>
-        <span class="ypay-tab-count">{{ santriBasePool.length }}</span>
+        <span class="ypay-tab-short" aria-hidden="true">Santri</span>
       </button>
       <button
         type="button"
@@ -122,6 +158,14 @@
         :class="{ 'is-active': activeTab === 'report' }"
         @click="activeTab = 'report'"
       >
+        <span class="ypay-tab-top">
+          <svg class="ypay-tab-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+        </span>
         <span class="ypay-tab-full">Rekap Kehadiran &amp; SPP Bulanan</span>
         <span class="ypay-tab-short" aria-hidden="true">Rekap SPP</span>
       </button>
@@ -133,9 +177,15 @@
         :class="{ 'is-active': activeTab === 'roster' }"
         @click="activeTab = 'roster'"
       >
+        <span class="ypay-tab-top">
+          <svg class="ypay-tab-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+            <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+          </svg>
+          <span class="ypay-tab-count" :class="{ 'is-alert': (summary.pendingEnrollCount || 0) > 0 }">{{ summary.unlinkedRosterCount }}</span>
+        </span>
         <span class="ypay-tab-full">Anak YPAY Belum Terhubung</span>
-        <span class="ypay-tab-short" aria-hidden="true">Belum Terhubung</span>
-        <span class="ypay-tab-count">{{ summary.unlinkedRosterCount }}</span>
+        <span class="ypay-tab-short" aria-hidden="true">Daftar YPAY</span>
       </button>
     </nav>
 
@@ -143,37 +193,18 @@
     <!-- TAB 1: Sinkronisasi Santri TPQ & Kelengkapan Data            -->
     <!-- ============================================================ -->
     <section v-if="activeTab === 'santri'" class="ypay-panel" aria-label="Sinkronisasi Santri TPQ">
-      <div class="pp-tools ypay-tools">
-        <div class="pp-chips ypay-chips" role="group" aria-label="Filter kategori binaan">
-          <button
-            v-for="chip in santriFilterChips"
-            :key="chip.id"
-            type="button"
-            class="pp-chip"
-            :aria-pressed="santriFilter === chip.id"
-            @click="santriFilter = chip.id"
-          >
-            {{ chip.label }}<span>{{ chip.count }}</span>
-          </button>
-        </div>
-
-        <div class="ypay-tools-right">
-          <div class="ypay-toggles">
-            <label class="ypay-toggle">
-              <input v-model="onlyIncomplete" type="checkbox" />
-              <span>Biodata Belum Lengkap</span>
-            </label>
-            <label class="ypay-toggle">
-              <input v-model="onlyActive" type="checkbox" />
-              <span>Hanya Aktif</span>
-            </label>
-          </div>
-          <div class="pp-search ypay-search-box">
+      <div class="ypay-toolbar">
+        <div class="ypay-toolbar-main">
+          <div class="ypay-search-box">
+            <svg class="ypay-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
             <label class="sr-only" for="ypay-santri-search">Cari santri</label>
             <input
               id="ypay-santri-search"
               v-model="santriSearch"
-              class="pp-input"
+              class="pp-input ypay-search-input"
               type="text"
               inputmode="search"
               placeholder="Cari nama, No. Induk, ortu…"
@@ -188,6 +219,29 @@
               ✕
             </button>
           </div>
+
+          <div class="ypay-select-wrap">
+            <label class="sr-only" for="ypay-santri-filter">Filter kategori binaan</label>
+            <svg class="ypay-filter-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+            <select id="ypay-santri-filter" v-model="santriFilter" class="pp-input ypay-filter-select">
+              <option v-for="chip in santriFilterChips" :key="chip.id" :value="chip.id">
+                {{ chip.label }} ({{ chip.count }})
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ypay-toggles">
+          <label class="ypay-toggle-pill" :class="{ 'is-on': onlyIncomplete }">
+            <input v-model="onlyIncomplete" type="checkbox" />
+            <span>Biodata Belum Lengkap</span>
+          </label>
+          <label class="ypay-toggle-pill" :class="{ 'is-on': onlyActive }">
+            <input v-model="onlyActive" type="checkbox" />
+            <span>Hanya Aktif</span>
+          </label>
         </div>
       </div>
 
@@ -546,27 +600,18 @@
     <!-- TAB 3: Daftar Anak YPAY Belum Terhubung ke TPQ (ypay_roster) -->
     <!-- ============================================================ -->
     <section v-if="activeTab === 'roster'" class="ypay-panel" aria-label="Daftar Anak YPAY Belum Terhubung ke TPQ">
-      <div class="pp-tools ypay-tools">
-        <div class="pp-chips ypay-chips" role="group" aria-label="Filter status roster YPAY">
-          <button
-            v-for="chip in rosterFilterChips"
-            :key="chip.id"
-            type="button"
-            class="pp-chip"
-            :aria-pressed="rosterFilter === chip.id"
-            @click="rosterFilter = chip.id"
-          >
-            {{ chip.label }}<span>{{ chip.count }}</span>
-          </button>
-        </div>
-
-        <div class="ypay-tools-right ypay-roster-bar">
-          <div class="pp-search ypay-search-box">
+      <div class="ypay-toolbar">
+        <div class="ypay-toolbar-main ypay-toolbar-roster">
+          <div class="ypay-search-box">
+            <svg class="ypay-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
             <label class="sr-only" for="ypay-roster-search">Cari anak binaan YPAY</label>
             <input
               id="ypay-roster-search"
               v-model="rosterSearch"
-              class="pp-input"
+              class="pp-input ypay-search-input"
               type="text"
               inputmode="search"
               placeholder="Cari nama atau orang tua…"
@@ -581,10 +626,40 @@
               ✕
             </button>
           </div>
-          <button type="button" class="pp-btn pp-btn-primary ypay-add-btn" @click="openCreateRoster">
-            + Tambah Data Binaan YPAY
-          </button>
+
+          <div class="ypay-roster-controls">
+            <div class="ypay-select-wrap">
+              <label class="sr-only" for="ypay-roster-filter">Filter status roster YPAY</label>
+              <svg class="ypay-filter-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+              <select id="ypay-roster-filter" v-model="rosterFilter" class="pp-input ypay-filter-select">
+                <option v-for="chip in rosterFilterChips" :key="chip.id" :value="chip.id">
+                  {{ chip.label }} ({{ chip.count }})
+                </option>
+              </select>
+            </div>
+
+            <button type="button" class="pp-btn pp-btn-primary ypay-add-btn" @click="openCreateRoster">
+              <svg class="ypay-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span class="ypay-btn-full">Tambah Binaan</span>
+              <span class="ypay-btn-short" aria-hidden="true">Tambah</span>
+            </button>
+          </div>
         </div>
+
+        <button
+          v-if="(summary.pendingEnrollCount || 0) > 0 && rosterFilter !== 'pending_tpq'"
+          type="button"
+          class="ypay-pending-banner"
+          @click="rosterFilter = 'pending_tpq'"
+        >
+          <span><strong>{{ summary.pendingEnrollCount }} pengajuan</strong> menunggu ACC Admin TPQ</span>
+          <span>Lihat &rarr;</span>
+        </button>
       </div>
 
       <PageSkeleton v-if="loadingRoster" variant="list" :rows="5" label="Memuat daftar binaan YPAY belum terhubung" />
@@ -622,6 +697,15 @@
                   <div v-if="item.status === 'linked' && item.linkedSantriName" class="ypay-sub">
                     → {{ item.linkedSantriName }}<template v-if="item.linkedClassLabel"> ({{ item.linkedClassLabel }})</template>
                   </div>
+                  <div v-if="item.status === 'linked' && item.linkedSantriStatus && item.linkedSantriStatus !== 'aktif'" class="ypay-sub">
+                    <span class="ypay-badge is-roster-exited_ypay">TPQ: {{ item.linkedSantriStatus }}</span>
+                  </div>
+                  <div v-else-if="item.status === 'linked' && item.linkedSantriBinaanStatus === 'reguler'" class="ypay-sub">
+                    <span class="ypay-badge is-reguler">Status TPQ: Reguler</span>
+                  </div>
+                  <div v-else-if="item.status === 'pending_tpq'" class="ypay-sub">
+                    Diajukan {{ item.requestedEnrollBy ? `oleh ${item.requestedEnrollBy}` : "ke Admin TPQ" }}
+                  </div>
                 </td>
                 <td>
                   <div class="ypay-cell-main">
@@ -638,20 +722,61 @@
                     </span>
                   </div>
                 </td>
-                <td><span class="ypay-notes">{{ item.notes || "—" }}</span></td>
+                <td>
+                  <span class="ypay-notes">
+                    {{ item.status === "pending_tpq" && item.requestedEnrollNote ? item.requestedEnrollNote : (item.notes || "—") }}
+                  </span>
+                </td>
                 <td class="ypay-col-action">
                   <div class="ypay-action-row">
-                    <button
-                      v-if="item.status !== 'linked'"
-                      type="button"
-                      class="pp-btn pp-btn-primary ypay-btn-sm"
-                      @click="openLinkModal(item)"
-                    >
-                      Hubungkan
-                    </button>
-                    <button type="button" class="pp-btn pp-btn-ghost ypay-btn-sm" @click="openEditRoster(item)">
-                      {{ item.status === "linked" ? "Edit di TPQ" : "Edit" }}
-                    </button>
+                    <template v-if="item.status === 'pending_tpq'">
+                      <template v-if="isAdmin">
+                        <button type="button" class="pp-btn pp-btn-primary ypay-btn-sm" @click="openApproveModal(item)">
+                          ACC &amp; Pilih Jilid
+                        </button>
+                        <button type="button" class="pp-btn pp-btn-ghost ypay-btn-sm" @click="openRejectModal(item)">
+                          Kembalikan
+                        </button>
+                      </template>
+                      <button type="button" class="pp-btn pp-btn-ghost ypay-btn-sm" @click="openEditRoster(item)">
+                        Edit
+                      </button>
+                      <button type="button" class="pp-btn ypay-btn-danger ypay-btn-sm" title="Hapus data" @click="handleDeleteRoster(item)">
+                        Hapus
+                      </button>
+                    </template>
+                    <template v-else-if="item.status !== 'linked'">
+                      <button
+                        v-if="!['alumni', 'exited_ypay'].includes(item.status)"
+                        type="button"
+                        class="pp-btn pp-btn-primary ypay-btn-sm"
+                        @click="openRequestEnrollModal(item)"
+                      >
+                        Ajukan ke TPQ
+                      </button>
+                      <button
+                        v-if="!['alumni', 'exited_ypay'].includes(item.status)"
+                        type="button"
+                        class="pp-btn pp-btn-ghost ypay-btn-sm"
+                        @click="openLinkModal(item)"
+                      >
+                        Hubungkan
+                      </button>
+                      <button type="button" class="pp-btn pp-btn-ghost ypay-btn-sm" @click="openEditRoster(item)">
+                        Edit
+                      </button>
+                      <button type="button" class="pp-btn ypay-btn-danger ypay-btn-sm" title="Hapus data" @click="handleDeleteRoster(item)">
+                        Hapus
+                      </button>
+                    </template>
+                    <template v-else>
+                      <button type="button" class="pp-btn pp-btn-ghost ypay-btn-sm" @click="openEditRoster(item)">
+                        Edit di TPQ
+                      </button>
+                      <button v-if="isAdmin" type="button" class="pp-btn ypay-btn-danger ypay-btn-sm" @click="handleUnlinkRoster(item)">
+                        Putus Tautan
+                      </button>
+                    </template>
                   </div>
                 </td>
               </tr>
@@ -674,6 +799,12 @@
               <span class="ypay-badge" :class="`is-roster-${item.status}`">{{ rosterStatusLabel(item.status) }}</span>
               <span v-if="item.status === 'linked' && item.linkedSantriName" class="ypay-sub">
                 → {{ item.linkedSantriName }}<template v-if="item.linkedClassLabel"> ({{ item.linkedClassLabel }})</template>
+              </span>
+              <span v-if="item.status === 'linked' && item.linkedSantriStatus && item.linkedSantriStatus !== 'aktif'" class="ypay-badge is-roster-exited_ypay">
+                TPQ: {{ item.linkedSantriStatus }}
+              </span>
+              <span v-else-if="item.status === 'linked' && item.linkedSantriBinaanStatus === 'reguler'" class="ypay-badge is-reguler">
+                Status TPQ: Reguler
               </span>
             </div>
 
@@ -704,18 +835,47 @@
               </div>
             </dl>
 
-            <div class="ypay-mcard-actions" :class="{ 'is-pair': item.status !== 'linked' }">
-              <button
-                v-if="item.status !== 'linked'"
-                type="button"
-                class="pp-btn pp-btn-primary ypay-mcard-btn"
-                @click="openLinkModal(item)"
-              >
-                Hubungkan ke TPQ
-              </button>
-              <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" @click="openEditRoster(item)">
-                {{ item.status === "linked" ? "Edit Data Santri di TPQ" : "Edit Data" }}
-              </button>
+            <div class="ypay-mcard-actions is-pair">
+              <template v-if="item.status === 'pending_tpq'">
+                <template v-if="isAdmin">
+                  <button type="button" class="pp-btn pp-btn-primary ypay-mcard-btn" @click="openApproveModal(item)">
+                    ACC &amp; Pilih Jilid
+                  </button>
+                  <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" @click="openRejectModal(item)">
+                    Kembalikan
+                  </button>
+                </template>
+                <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" @click="openEditRoster(item)">
+                  Edit Data
+                </button>
+                <button type="button" class="pp-btn ypay-btn-danger ypay-mcard-btn" @click="handleDeleteRoster(item)">
+                  Hapus
+                </button>
+              </template>
+              <template v-else-if="item.status !== 'linked'">
+                <template v-if="!['alumni', 'exited_ypay'].includes(item.status)">
+                  <button type="button" class="pp-btn pp-btn-primary ypay-mcard-btn" @click="openRequestEnrollModal(item)">
+                    Ajukan ke TPQ
+                  </button>
+                  <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" @click="openLinkModal(item)">
+                    Hubungkan
+                  </button>
+                </template>
+                <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" @click="openEditRoster(item)">
+                  Edit Data
+                </button>
+                <button type="button" class="pp-btn ypay-btn-danger ypay-mcard-btn" @click="handleDeleteRoster(item)">
+                  Hapus
+                </button>
+              </template>
+              <template v-else>
+                <button type="button" class="pp-btn pp-btn-ghost ypay-mcard-btn" :class="{ 'ypay-span-2': !isAdmin }" @click="openEditRoster(item)">
+                  Edit Data di TPQ
+                </button>
+                <button v-if="isAdmin" type="button" class="pp-btn ypay-btn-danger ypay-mcard-btn" @click="handleUnlinkRoster(item)">
+                  Putus Tautan
+                </button>
+              </template>
             </div>
           </article>
         </div>
@@ -880,11 +1040,23 @@
 
               <div class="pp-field">
                 <label for="yr-status" class="pp-label">Status di TPQ</label>
-                <select id="yr-status" v-model="rosterForm.status" class="pp-input" :disabled="rosterModal.item?.status === 'linked'">
+                <select id="yr-status" v-model="rosterForm.status" class="pp-input" :disabled="rosterModal.item?.status === 'linked' || rosterForm.requestEnroll">
                   <option value="unlinked">Belum Terhubung</option>
                   <option value="not_enrolled">Belum Mengaji</option>
                   <option value="alumni">Alumni / Lulus</option>
+                  <option value="exited_ypay">Keluar dari YPAY</option>
+                  <option v-if="rosterForm.status === 'pending_tpq' || rosterForm.requestEnroll" value="pending_tpq">Menunggu ACC Admin</option>
                 </select>
+              </div>
+
+              <div v-if="rosterModal.mode === 'create'" class="pp-field ypay-span-2">
+                <label class="ypay-enroll-check">
+                  <input v-model="rosterForm.requestEnroll" type="checkbox" />
+                  <span>
+                    <strong>Langsung ajukan masuk mengaji ke Admin TPQ</strong>
+                    <small>Admin TPQ otomatis menerima notifikasi WhatsApp untuk menentukan Jilid &amp; menerbitkan No. Induk.</small>
+                  </span>
+                </label>
               </div>
 
               <div class="pp-field">
@@ -986,14 +1158,207 @@
         </form>
       </div>
     </Teleport>
+
+    <!-- ============================================================ -->
+    <!-- MODAL 4: Profil & No. WA Notifikasi Operator YPAY / Admin    -->
+    <!-- ============================================================ -->
+    <Teleport to="body">
+      <div v-if="profileModalOpen" class="pp-overlay" @click.self="closeProfileModal" @keydown.esc="closeProfileModal">
+        <form class="pp-sheet ypay-sheet" role="dialog" aria-modal="true" aria-labelledby="ypay-profile-title" @submit.prevent="submitProfileModal">
+          <div class="ypay-sheet-head">
+            <span class="pp-grab" aria-hidden="true"></span>
+            <div class="pp-sheet-head">
+              <div>
+                <h3 id="ypay-profile-title">Profil &amp; No. WA Notifikasi</h3>
+                <p>Nomor WhatsApp ini menerima kabar otomatis saat pengajuan binaan YPAY disetujui atau ditanggapi Admin TPQ.</p>
+              </div>
+              <button type="button" class="pp-close" aria-label="Tutup" @click="closeProfileModal">✕</button>
+            </div>
+          </div>
+
+          <div class="ypay-sheet-body">
+            <div class="ypay-form-grid">
+              <div class="pp-field ypay-span-2">
+                <label for="yp-name" class="pp-label">Nama Tampilan</label>
+                <input id="yp-name" v-model="profileForm.displayName" type="text" class="pp-input" required minlength="3" maxlength="80" placeholder="Nama lengkap Anda" />
+              </div>
+
+              <div class="pp-field ypay-span-2">
+                <label for="yp-phone" class="pp-label">No. WhatsApp Notifikasi</label>
+                <input id="yp-phone" v-model="profileForm.phone" type="tel" class="pp-input" placeholder="08xxxxxxxxxx" />
+                <p class="pp-help">
+                  Contoh: 081234567890. Kosongkan jika sementara tidak ingin menerima notifikasi WhatsApp.
+                </p>
+              </div>
+            </div>
+
+            <p v-if="modalError" class="pp-error" role="alert">{{ modalError }}</p>
+          </div>
+
+          <div class="pp-sheet-actions ypay-sheet-foot">
+            <button type="button" class="pp-btn pp-btn-ghost" :disabled="saving" @click="closeProfileModal">Batal</button>
+            <button type="submit" class="pp-btn pp-btn-primary" :disabled="saving">
+              {{ saving ? "Menyimpan…" : "Simpan Profil" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
+
+    <!-- ============================================================ -->
+    <!-- MODAL 5: Ajukan Anak Binaan Masuk Mengaji ke Admin TPQ       -->
+    <!-- ============================================================ -->
+    <Teleport to="body">
+      <div v-if="requestEnrollModal" class="pp-overlay" @click.self="closeRequestEnrollModal" @keydown.esc="closeRequestEnrollModal">
+        <form class="pp-sheet ypay-sheet" role="dialog" aria-modal="true" aria-labelledby="ypay-req-title" @submit.prevent="submitRequestEnrollModal">
+          <div class="ypay-sheet-head">
+            <span class="pp-grab" aria-hidden="true"></span>
+            <div class="pp-sheet-head">
+              <div>
+                <h3 id="ypay-req-title">Ajukan Masuk Mengaji ke TPQ</h3>
+                <p>Mengajukan <strong>{{ requestEnrollModal.name }}</strong> ({{ binaanLabel(requestEnrollModal.binaanStatus) }}) untuk ACC &amp; penempatan Jilid oleh Admin TPQ.</p>
+              </div>
+              <button type="button" class="pp-close" aria-label="Tutup" @click="closeRequestEnrollModal">✕</button>
+            </div>
+          </div>
+
+          <div class="ypay-sheet-body">
+            <div class="pp-field">
+              <label for="yreq-note" class="pp-label">Catatan untuk Admin TPQ (Opsional)</label>
+              <textarea
+                id="yreq-note"
+                v-model="requestEnrollNote"
+                class="pp-input"
+                rows="3"
+                maxlength="300"
+                placeholder="Contoh: Anak baru dari YPAY, rencana mulai mengaji Senin depan sesi Sore, sudah bisa iqro/jilid dasar…"
+              ></textarea>
+              <p class="pp-help">
+                Admin TPQ akan langsung menerima notifikasi WhatsApp real-time untuk mengecek &amp; menentukan Jilid tanpa perlu mengetik ulang biodata.
+              </p>
+            </div>
+            <p v-if="modalError" class="pp-error" role="alert">{{ modalError }}</p>
+          </div>
+
+          <div class="pp-sheet-actions ypay-sheet-foot">
+            <button type="button" class="pp-btn pp-btn-ghost" :disabled="saving" @click="closeRequestEnrollModal">Batal</button>
+            <button type="submit" class="pp-btn pp-btn-primary" :disabled="saving">
+              {{ saving ? "Mengirim Pengajuan…" : "Kirim Pengajuan (+ Notif WA)" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
+
+    <!-- ============================================================ -->
+    <!-- MODAL 6: Admin ACC & Tentukan Jilid Santri Baru dari YPAY    -->
+    <!-- ============================================================ -->
+    <Teleport to="body">
+      <div v-if="approveModal" class="pp-overlay" @click.self="closeApproveModal" @keydown.esc="closeApproveModal">
+        <form class="pp-sheet ypay-sheet" role="dialog" aria-modal="true" aria-labelledby="ypay-acc-title" @submit.prevent="submitApproveModal">
+          <div class="ypay-sheet-head">
+            <span class="pp-grab" aria-hidden="true"></span>
+            <div class="pp-sheet-head">
+              <div>
+                <h3 id="ypay-acc-title">ACC &amp; Daftarkan Santri dari YPAY</h3>
+                <p>Otomatis menerbitkan No. Induk TPQ, menandai {{ binaanLabel(approveModal.binaanStatus) }} (SPP Yayasan), dan mengirim notif WA ke Operator YPAY.</p>
+              </div>
+              <button type="button" class="pp-close" aria-label="Tutup" @click="closeApproveModal">✕</button>
+            </div>
+          </div>
+
+          <div class="ypay-sheet-body">
+            <div v-if="approveModal.requestedEnrollNote" class="ypay-info-box">
+              <strong>Catatan Operator YPAY:</strong>
+              <span>{{ approveModal.requestedEnrollNote }}</span>
+            </div>
+
+            <div class="ypay-form-grid">
+              <div class="pp-field ypay-span-2">
+                <label for="yacc-name" class="pp-label">Nama Resmi Santri</label>
+                <input id="yacc-name" v-model="approveForm.name" type="text" class="pp-input" required minlength="2" maxlength="120" />
+              </div>
+
+              <div class="pp-field ypay-span-2">
+                <label for="yacc-class" class="pp-label">Penempatan Jilid / Marhalah</label>
+                <select id="yacc-class" v-model="approveForm.currentClassId" class="pp-input" required>
+                  <option value="1">Jilid 1</option>
+                  <option value="2">Jilid 2</option>
+                  <option value="3">Jilid 3</option>
+                  <option value="4">Jilid 4</option>
+                  <option value="5">Jilid 5</option>
+                  <option value="6">Jilid 6</option>
+                  <option value="7">Marhalah</option>
+                </select>
+              </div>
+            </div>
+
+            <p class="pp-help">
+              Biodata ({{ approveModal.parentName || "Ortu belum diisi" }}, {{ approveModal.phoneMasked && approveModal.phoneMasked !== "-" ? `WA ${approveModal.phoneMasked}` : "WA belum diisi" }}) otomatis disalin ke profil TPQ.
+            </p>
+            <p v-if="modalError" class="pp-error" role="alert">{{ modalError }}</p>
+          </div>
+
+          <div class="pp-sheet-actions ypay-sheet-foot">
+            <button type="button" class="pp-btn pp-btn-ghost" :disabled="saving" @click="closeApproveModal">Batal</button>
+            <button type="submit" class="pp-btn pp-btn-primary" :disabled="saving">
+              {{ saving ? "Mendaftarkan…" : "ACC &amp; Daftarkan Santri" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
+
+    <!-- ============================================================ -->
+    <!-- MODAL 7: Admin Kembalikan / Tunda Pengajuan YPAY             -->
+    <!-- ============================================================ -->
+    <Teleport to="body">
+      <div v-if="rejectModal" class="pp-overlay" @click.self="closeRejectModal" @keydown.esc="closeRejectModal">
+        <form class="pp-sheet ypay-sheet" role="dialog" aria-modal="true" aria-labelledby="ypay-rej-title" @submit.prevent="submitRejectModal">
+          <div class="ypay-sheet-head">
+            <span class="pp-grab" aria-hidden="true"></span>
+            <div class="pp-sheet-head">
+              <div>
+                <h3 id="ypay-rej-title">Kembalikan Pengajuan ke Daftar YPAY</h3>
+                <p>Data <strong>{{ rejectModal.name }}</strong> tidak dihapus — status dikembalikan ke Belum Mengaji dan Operator YPAY diberi kabar via WA.</p>
+              </div>
+              <button type="button" class="pp-close" aria-label="Tutup" @click="closeRejectModal">✕</button>
+            </div>
+          </div>
+
+          <div class="ypay-sheet-body">
+            <div class="pp-field">
+              <label for="yrej-reason" class="pp-label">Catatan / Alasan untuk Operator YPAY</label>
+              <textarea
+                id="yrej-reason"
+                v-model="rejectReason"
+                class="pp-input"
+                rows="3"
+                maxlength="300"
+                placeholder="Contoh: Mohon konfirmasi jadwal mengaji (Sore/Malam) ke wali santri terlebih dahulu…"
+              ></textarea>
+            </div>
+            <p v-if="modalError" class="pp-error" role="alert">{{ modalError }}</p>
+          </div>
+
+          <div class="pp-sheet-actions ypay-sheet-foot">
+            <button type="button" class="pp-btn pp-btn-ghost" :disabled="saving" @click="closeRejectModal">Batal</button>
+            <button type="submit" class="pp-btn pp-btn-primary" :disabled="saving">
+              {{ saving ? "Memproses…" : "Kembalikan Pengajuan" }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import api from "@/services/api";
 import PageSkeleton from "@/components/PageSkeleton.vue";
-import { useToast } from "@/composables/useToast";
+import { useAuthStore } from "@/stores/auth";
+import { useConfirm, useToast } from "@/composables/useToast";
 import { downloadWorkbook, loadExcelLib } from "@/utils/excel";
 import { buildYpayMonthlyWorkbook, ypayReportFilename } from "@/utils/excelExports";
 import {
@@ -1004,41 +1369,100 @@ import {
   rosterStatusLabel,
   YPAY_SPP_MONTHLY_RATE,
 } from "@/utils/ypayAccess";
+import {
+  fetchFreshYpay,
+  peekYpay,
+  prefetchYpay,
+  setYpayOwner,
+  YPAY_CACHE_KEYS,
+  ypayRefreshingCount,
+} from "@/utils/ypayCache";
+
+defineOptions({ name: "YpayDashboardView" });
 
 const { success, error: showError } = useToast();
+const { confirm } = useConfirm();
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.isAdmin);
+const isOperatorYpay = computed(() => authStore.isOperatorYpay);
+
+// Bind SWR cache strictly to the current signed-in user before reading cached snapshots
+const uidOf = () => authStore.user?.id || authStore.user?.uid || "";
+setYpayOwner(uidOf());
+watch(uidOf, (uid) => {
+  if (uid) setYpayOwner(uid);
+});
+
+const initialReportMonth = currentMonthYyyyMm();
+const cachedSummary = peekYpay(YPAY_CACHE_KEYS.summary)?.data || null;
+const cachedSantri = peekYpay(YPAY_CACHE_KEYS.santri)?.data || null;
+const cachedRoster = peekYpay(YPAY_CACHE_KEYS.roster)?.data || null;
+const cachedProfile = peekYpay(YPAY_CACHE_KEYS.myProfile)?.data || null;
+const cachedReport = peekYpay(YPAY_CACHE_KEYS.report(initialReportMonth))?.data || null;
+const hasWarmCache = Boolean(cachedSummary && Array.isArray(cachedSantri));
+
+const myProfile = ref(cachedProfile || { displayName: "", phone: null, phoneMasked: "-" });
+const profileModalOpen = ref(false);
+const profileForm = ref({ displayName: "", phone: "" });
+
+const requestEnrollModal = ref(null);
+const requestEnrollNote = ref("");
+const approveModal = ref(null);
+const approveForm = ref({ name: "", currentClassId: "1" });
+const rejectModal = ref(null);
+const rejectReason = ref("");
 
 const activeTab = ref("santri");
-const initialLoading = ref(true);
+const initialLoading = ref(!hasWarmCache);
+const lastLoadedAt = ref(hasWarmCache ? peekYpay(YPAY_CACHE_KEYS.summary)?.at || 0 : 0);
 const loadingAll = ref(false);
-const loadingSantri = ref(true);
-const loadingReport = ref(true);
-const loadingRoster = ref(true);
+const loadingSantri = ref(!Array.isArray(cachedSantri));
+const loadingReport = ref(!cachedReport);
+const loadingRoster = ref(!Array.isArray(cachedRoster));
 const downloadingXlsx = ref(false);
 const loadError = ref("");
+
+// Subtle "Memperbarui…" badge (only shown if background revalidation takes > 450ms)
+const syncShown = ref(false);
+let syncTimer = null;
+watch(ypayRefreshingCount, (n) => {
+  clearTimeout(syncTimer);
+  if (n > 0 && !initialLoading.value) {
+    syncTimer = setTimeout(() => {
+      syncShown.value = true;
+    }, 450);
+  } else {
+    syncShown.value = false;
+  }
+});
+onBeforeUnmount(() => clearTimeout(syncTimer));
 
 const MONTHS_ID = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
 
-const summary = ref({
-  totalSantriMaster: 0,
-  totalActiveSantri: 0,
-  breakdown: { yatim_ypay: 0, dhuafa_ypay: 0, reguler: 0 },
-  totalBinaanAktif: 0,
-  sppYayasanCount: 0,
-  incompleteBinaanCount: 0,
-  completeBinaanCount: 0,
-  unlinkedRosterCount: 0,
-  rosterBreakdown: { unlinked: 0, not_enrolled: 0, alumni: 0, linked: 0, total: 0 },
-  sppMonthlyRate: YPAY_SPP_MONTHLY_RATE,
-  estimatedMonthlySppTotal: 0,
-  month: currentMonthYyyyMm(),
-});
+const summary = ref(
+  cachedSummary || {
+    totalSantriMaster: 0,
+    totalActiveSantri: 0,
+    breakdown: { yatim_ypay: 0, dhuafa_ypay: 0, reguler: 0 },
+    totalBinaanAktif: 0,
+    sppYayasanCount: 0,
+    incompleteBinaanCount: 0,
+    completeBinaanCount: 0,
+    unlinkedRosterCount: 0,
+    pendingEnrollCount: 0,
+    rosterBreakdown: { unlinked: 0, pending_tpq: 0, not_enrolled: 0, alumni: 0, exited_ypay: 0, linked: 0, total: 0 },
+    sppMonthlyRate: YPAY_SPP_MONTHLY_RATE,
+    estimatedMonthlySppTotal: 0,
+    month: initialReportMonth,
+  },
+);
 
-const santriList = ref([]);
-const rosterList = ref([]);
-const monthlyReport = ref(null);
+const santriList = ref(Array.isArray(cachedSantri) ? cachedSantri : []);
+const rosterList = ref(Array.isArray(cachedRoster) ? cachedRoster : []);
+const monthlyReport = ref(cachedReport || null);
 
 // Tab 1 filters
 const santriFilter = ref("all");
@@ -1047,7 +1471,7 @@ const onlyActive = ref(true);
 const santriSearch = ref("");
 
 // Tab 2 month
-const reportMonth = ref(currentMonthYyyyMm());
+const reportMonth = ref(initialReportMonth);
 const formatMonthId = (ym) => {
   const m = String(ym || "").match(/^(\d{4})-(\d{2})$/);
   if (!m) return ym || "-";
@@ -1088,6 +1512,7 @@ const rosterForm = ref({
   parentName: "",
   phone: "",
   notes: "",
+  requestEnroll: false,
 });
 
 const linkModal = ref(null);
@@ -1127,9 +1552,11 @@ const rosterFilterChips = computed(() => {
   const list = rosterList.value;
   return [
     { id: "all", label: "Semua", count: list.length },
+    { id: "pending_tpq", label: "Menunggu ACC", count: list.filter((r) => r.status === "pending_tpq").length },
     { id: "unlinked", label: "Belum Terhubung", count: list.filter((r) => r.status === "unlinked").length },
     { id: "not_enrolled", label: "Belum Mengaji", count: list.filter((r) => r.status === "not_enrolled").length },
     { id: "alumni", label: "Alumni", count: list.filter((r) => r.status === "alumni").length },
+    { id: "exited_ypay", label: "Keluar YPAY", count: list.filter((r) => r.status === "exited_ypay").length },
     { id: "linked", label: "Sudah Terhubung", count: list.filter((r) => r.status === "linked").length },
   ];
 });
@@ -1169,53 +1596,127 @@ function jumpToIncomplete() {
   onlyActive.value = true;
 }
 
+function jumpToRoster() {
+  activeTab.value = "roster";
+  if ((summary.value.pendingEnrollCount || 0) > 0) {
+    rosterFilter.value = "pending_tpq";
+  }
+}
+
+async function loadMyProfile() {
+  try {
+    const data = await fetchFreshYpay(YPAY_CACHE_KEYS.myProfile, () =>
+      api.get("/ypay/my-profile", { cache: false }).then((r) => r.data),
+    );
+    if (data) myProfile.value = data;
+  } catch {
+    /* non-fatal */
+  }
+}
+
 async function loadSummary() {
-  const { data } = await api.get("/ypay/summary", { cache: false });
+  const data = await fetchFreshYpay(YPAY_CACHE_KEYS.summary, () =>
+    api.get("/ypay/summary", { cache: false }).then((r) => r.data),
+  );
   if (data) summary.value = data;
 }
 
-async function loadSantri() {
-  loadingSantri.value = true;
+async function loadSantri({ silent = false } = {}) {
+  if (!silent && !santriList.value.length) loadingSantri.value = true;
   try {
-    const { data } = await api.get("/ypay/santri", { cache: false });
+    const data = await fetchFreshYpay(YPAY_CACHE_KEYS.santri, () =>
+      api.get("/ypay/santri", { cache: false }).then((r) => (Array.isArray(r.data) ? r.data : [])),
+    );
     santriList.value = Array.isArray(data) ? data : [];
   } finally {
     loadingSantri.value = false;
   }
 }
 
-async function loadRoster() {
-  loadingRoster.value = true;
+async function loadRoster({ silent = false } = {}) {
+  if (!silent && !rosterList.value.length) loadingRoster.value = true;
   try {
-    const { data } = await api.get("/ypay/roster", { cache: false });
+    const data = await fetchFreshYpay(YPAY_CACHE_KEYS.roster, () =>
+      api.get("/ypay/roster", { cache: false }).then((r) => (Array.isArray(r.data) ? r.data : [])),
+    );
     rosterList.value = Array.isArray(data) ? data : [];
   } finally {
     loadingRoster.value = false;
   }
 }
 
-async function loadMonthlyReport() {
-  loadingReport.value = true;
+async function loadMonthlyReport({ silent = false } = {}) {
+  const month = reportMonth.value;
+  const cached = peekYpay(YPAY_CACHE_KEYS.report(month))?.data || null;
+  if (cached) {
+    monthlyReport.value = cached;
+    loadingReport.value = false;
+  } else if (!silent) {
+    loadingReport.value = true;
+  }
   try {
-    const { data } = await api.get("/ypay/monthly-report", {
-      params: { month: reportMonth.value },
-      cache: false,
-    });
-    monthlyReport.value = data || null;
+    const data = await fetchFreshYpay(YPAY_CACHE_KEYS.report(month), () =>
+      api.get("/ypay/monthly-report", { params: { month }, cache: false }).then((r) => r.data || null),
+    );
+    if (reportMonth.value === month) {
+      monthlyReport.value = data || null;
+    }
   } catch (err) {
-    showError(err.response?.data?.error || "Gagal memuat rekap bulanan YPAY");
+    if (!silent && !cached) {
+      showError(err.response?.data?.error || "Gagal memuat rekap bulanan YPAY");
+    }
   } finally {
     loadingReport.value = false;
   }
 }
 
-async function loadAll() {
-  loadingAll.value = true;
-  loadError.value = "";
+let prokerWarmed = false;
+function warmUpProker2027() {
+  if (prokerWarmed || !authStore.token) return;
+  prokerWarmed = true;
+  const run = () => {
+    const headers = { Authorization: `Bearer ${authStore.token}` };
+    prefetchYpay(
+      YPAY_CACHE_KEYS.prokerOverview,
+      () => api.get("/proker-2027/overview", { cache: false, headers }).then((r) => r.data),
+      { maxAgeMs: 120 * 1000 },
+    );
+    prefetchYpay(
+      YPAY_CACHE_KEYS.prokerFeedback,
+      () =>
+        api
+          .get("/proker-2027/feedback", { cache: false, headers })
+          .then((r) => (Array.isArray(r.data) ? r.data : [])),
+      { maxAgeMs: 120 * 1000 },
+    );
+  };
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+    window.requestIdleCallback(run, { timeout: 1500 });
+  } else {
+    setTimeout(run, 400);
+  }
+}
+
+async function loadAll({ silent = false } = {}) {
+  setYpayOwner(uidOf());
+  if (!silent) {
+    loadingAll.value = true;
+    loadError.value = "";
+  }
   try {
-    await Promise.all([loadSummary(), loadSantri(), loadRoster(), loadMonthlyReport()]);
+    await Promise.all([
+      loadSummary(),
+      loadSantri({ silent }),
+      loadRoster({ silent }),
+      loadMonthlyReport({ silent }),
+      loadMyProfile(),
+    ]);
+    lastLoadedAt.value = Date.now();
+    warmUpProker2027();
   } catch (err) {
-    loadError.value = err.response?.data?.error || "Gagal memuat data Sinergi YPAY.";
+    if (!silent && !hasWarmCache) {
+      loadError.value = err.response?.data?.error || "Gagal memuat data Sinergi YPAY.";
+    }
   } finally {
     loadingAll.value = false;
     initialLoading.value = false;
@@ -1296,6 +1797,7 @@ function openCreateRoster() {
     parentName: "",
     phone: "",
     notes: "",
+    requestEnroll: false,
   };
 }
 
@@ -1342,9 +1844,16 @@ async function submitRosterModal() {
       notes: f.notes.trim(),
     };
     if (rosterModal.value.mode === "create") {
-      payload.status = f.status;
-      await api.post("/ypay/roster", payload);
-      success("Data binaan YPAY ditambahkan ke daftar belum terhubung");
+      payload.status = f.requestEnroll ? "pending_tpq" : f.status;
+      if (f.requestEnroll) payload.requestEnroll = true;
+      const { data } = await api.post("/ypay/roster", payload);
+      success(
+        f.requestEnroll
+          ? data?.notifiedAdmin
+            ? "Pengajuan masuk TPQ dikirim & Admin diberi kabar via WA"
+            : "Pengajuan masuk TPQ tersimpan (menunggu ACC Admin)"
+          : "Data binaan YPAY ditambahkan ke daftar belum terhubung",
+      );
     } else {
       if (rosterModal.value.item.status !== "linked") payload.status = f.status;
       await api.patch(`/ypay/roster/${rosterModal.value.item.id}`, payload);
@@ -1390,6 +1899,195 @@ async function submitLinkModal() {
   }
 }
 
+/* ---- Modal 4: Own Profile & WA Notification Number ---- */
+function openProfileModal() {
+  modalError.value = "";
+  profileForm.value = {
+    displayName: myProfile.value.displayName || authStore.user?.displayName || "",
+    phone: myProfile.value.phone || "",
+  };
+  profileModalOpen.value = true;
+}
+
+function closeProfileModal() {
+  if (saving.value) return;
+  profileModalOpen.value = false;
+}
+
+async function submitProfileModal() {
+  if (saving.value) return;
+  saving.value = true;
+  modalError.value = "";
+  try {
+    const { data } = await api.patch("/ypay/my-profile", {
+      displayName: profileForm.value.displayName.trim(),
+      phone: profileForm.value.phone.trim(),
+    });
+    if (data) {
+      myProfile.value = data;
+      if (authStore.user && data.displayName) {
+        authStore.user = { ...authStore.user, displayName: data.displayName, phone: data.phone };
+      }
+    }
+    profileModalOpen.value = false;
+    success("Profil & nomor WhatsApp notifikasi berhasil disimpan");
+  } catch (err) {
+    modalError.value = err.response?.data?.error || "Gagal menyimpan profil.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+/* ---- Modal 5: Request Enroll into TPQ ---- */
+function openRequestEnrollModal(item) {
+  modalError.value = "";
+  requestEnrollModal.value = item;
+  requestEnrollNote.value = item.requestedEnrollNote || "";
+}
+
+function closeRequestEnrollModal() {
+  if (saving.value) return;
+  requestEnrollModal.value = null;
+}
+
+async function submitRequestEnrollModal() {
+  if (saving.value || !requestEnrollModal.value) return;
+  saving.value = true;
+  modalError.value = "";
+  try {
+    const { data } = await api.post(`/ypay/roster/${requestEnrollModal.value.id}/request-enroll`, {
+      note: requestEnrollNote.value.trim(),
+    });
+    requestEnrollModal.value = null;
+    success(
+      data?.notifiedAdmin
+        ? "Pengajuan terkirim & notifikasi WA dikirim ke Admin TPQ"
+        : "Pengajuan masuk TPQ tersimpan (menunggu ACC Admin)",
+    );
+    await Promise.all([loadSummary(), loadRoster()]);
+  } catch (err) {
+    modalError.value = err.response?.data?.error || "Gagal mengirim pengajuan.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+/* ---- Modal 6: Admin Approve & Enroll ---- */
+function openApproveModal(item) {
+  modalError.value = "";
+  approveModal.value = item;
+  approveForm.value = {
+    name: item.name || "",
+    currentClassId: "1",
+  };
+}
+
+function closeApproveModal() {
+  if (saving.value) return;
+  approveModal.value = null;
+}
+
+async function submitApproveModal() {
+  if (saving.value || !approveModal.value) return;
+  saving.value = true;
+  modalError.value = "";
+  try {
+    const { data } = await api.post(`/ypay/roster/${approveModal.value.id}/approve-enroll`, {
+      name: approveForm.value.name.trim(),
+      currentClassId: approveForm.value.currentClassId,
+    });
+    approveModal.value = null;
+    const ni = data?.santri?.nomorInduk ? ` (No. Induk ${data.santri.nomorInduk})` : "";
+    success(
+      data?.notifiedOperator
+        ? `Santri resmi terdaftar${ni} & notifikasi WA dikirim ke Operator YPAY`
+        : `Santri resmi terdaftar${ni} di TPQ Amanah`,
+    );
+    await Promise.all([loadSummary(), loadSantri(), loadRoster(), loadMonthlyReport()]);
+  } catch (err) {
+    modalError.value = err.response?.data?.error || "Gagal menyetujui pengajuan.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+/* ---- Modal 7: Admin Reject / Return ---- */
+function openRejectModal(item) {
+  modalError.value = "";
+  rejectModal.value = item;
+  rejectReason.value = "";
+}
+
+function closeRejectModal() {
+  if (saving.value) return;
+  rejectModal.value = null;
+}
+
+async function submitRejectModal() {
+  if (saving.value || !rejectModal.value) return;
+  saving.value = true;
+  modalError.value = "";
+  try {
+    const { data } = await api.post(`/ypay/roster/${rejectModal.value.id}/reject-enroll`, {
+      reason: rejectReason.value.trim(),
+    });
+    rejectModal.value = null;
+    success(
+      data?.notifiedOperator
+        ? "Pengajuan dikembalikan & Operator YPAY diberi kabar via WA"
+        : "Pengajuan dikembalikan ke daftar Belum Mengaji",
+    );
+    await Promise.all([loadSummary(), loadRoster()]);
+  } catch (err) {
+    modalError.value = err.response?.data?.error || "Gagal mengembalikan pengajuan.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+/* ---- Safe Delete Roster (non-linked only) & Admin-only Unlink ---- */
+async function handleDeleteRoster(item) {
+  if (!item || saving.value) return;
+  const ok = await confirm(
+    `Data "${item.name}" akan dihapus permanen dari daftar binaan YPAY belum terhubung. Data santri aktif di TPQ tidak terpengaruh.`,
+    {
+      title: "Hapus Data Binaan?",
+      type: "danger",
+      confirmText: "Ya, Hapus",
+      cancelText: "Batal",
+    },
+  );
+  if (!ok) return;
+  try {
+    await api.delete(`/ypay/roster/${item.id}`);
+    success(`Data "${item.name}" berhasil dihapus`);
+    await Promise.all([loadSummary(), loadRoster()]);
+  } catch (err) {
+    showError(err.response?.data?.error || "Gagal menghapus data.");
+  }
+}
+
+async function handleUnlinkRoster(item) {
+  if (!item || !isAdmin.value || saving.value) return;
+  const ok = await confirm(
+    `Putus tautan "${item.name}" dari santri TPQ "${item.linkedSantriName || "-"}"? Santri tersebut akan dikembalikan menjadi Reguler (SPP Mandiri) tanpa menghapus riwayat absen/rapor TPQ, dan data di daftar YPAY kembali menjadi Belum Terhubung.`,
+    {
+      title: "Putus Tautan YPAY?",
+      type: "danger",
+      confirmText: "Ya, Putus Tautan",
+      cancelText: "Batal",
+    },
+  );
+  if (!ok) return;
+  try {
+    await api.post(`/ypay/roster/${item.id}/unlink`, { revertToReguler: true });
+    success(`Tautan "${item.name}" berhasil diputus`);
+    await Promise.all([loadSummary(), loadSantri(), loadRoster(), loadMonthlyReport()]);
+  } catch (err) {
+    showError(err.response?.data?.error || "Gagal memutus tautan.");
+  }
+}
+
 /* ---- Styled Excel (.xlsx) Export & Print ---- */
 async function downloadExcel() {
   if (downloadingXlsx.value) return;
@@ -1428,7 +2126,13 @@ function printReport() {
   setTimeout(restore, 1500);
 }
 
-onMounted(loadAll);
+onMounted(() => loadAll({ silent: hasWarmCache }));
+
+onActivated(() => {
+  if (initialLoading.value) return;
+  if (Date.now() - lastLoadedAt.value < 20_000) return;
+  loadAll({ silent: true });
+});
 </script>
 
 <style src="@/styles/people.css"></style>
@@ -1444,6 +2148,46 @@ onMounted(loadAll);
 
 .ypay-head-copy p {
   max-width: 66ch;
+}
+
+.ypay-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.ypay-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid rgba(6, 95, 70, 0.16);
+  padding: 2px 9px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.ypay-sync.is-on {
+  opacity: 1;
+}
+
+.ypay-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10b981;
+  animation: ypay-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes ypay-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
 }
 
 .ypay-head-actions {
@@ -1472,22 +2216,134 @@ onMounted(loadAll);
   display: none;
 }
 
+.ypay-tab-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ypay-tab-ico {
+  flex-shrink: 0;
+}
+
+.ypay-tab-count.is-alert {
+  background: #fef3c7;
+  color: #9a3412;
+}
+
+.ypay-tab.is-active .ypay-tab-count.is-alert {
+  background: rgba(254, 243, 199, 0.28);
+  color: #fef3c7;
+}
+
+/* Clean Unified Toolbar (replaces multi-row chip sprawl) */
+.ypay-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ypay-toolbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.ypay-roster-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .ypay-toggles {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
+}
+
+.ypay-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 92, 64, 0.16);
+  background: #f6faf8;
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: #2d473b;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ypay-toggle-pill.is-on {
+  background: #ecfdf5;
+  border-color: rgba(6, 95, 70, 0.35);
+  color: #064e3b;
 }
 
 .ypay-search-box {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
-.ypay-search-box .pp-input {
-  padding-right: 34px;
-  min-width: 220px;
+.ypay-search-ico {
+  position: absolute;
+  left: 12px;
+  color: #6b8176;
+  pointer-events: none;
+}
+
+.ypay-search-input {
+  padding-left: 36px !important;
+  padding-right: 34px !important;
+  width: 100%;
+}
+
+.ypay-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 190px;
+}
+
+.ypay-filter-ico {
+  position: absolute;
+  left: 11px;
+  color: #4f6b5d;
+  pointer-events: none;
+}
+
+.ypay-filter-select {
+  padding-left: 32px !important;
+  font-weight: 600;
+  color: #163026;
+  background-color: #f8fbf9;
+}
+
+.ypay-pending-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 119, 6, 0.38);
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
 }
 
 .ypay-search-clear {
@@ -1505,11 +2361,6 @@ onMounted(loadAll);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.ypay-roster-bar {
-  width: 100%;
-  justify-content: space-between;
 }
 
 .ypay-jilid-pill {
@@ -2119,6 +2970,70 @@ onMounted(loadAll);
   color: #9a3412;
 }
 
+.ypay-badge.is-roster-pending_tpq {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid rgba(194, 65, 12, 0.25);
+}
+
+.ypay-profile-btn {
+  position: relative;
+}
+
+.ypay-profile-btn.is-needs-wa {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.ypay-dot-warn {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #d97706;
+}
+
+.ypay-enroll-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid rgba(6, 95, 70, 0.2);
+  cursor: pointer;
+}
+
+.ypay-enroll-check input {
+  margin-top: 3px;
+}
+
+.ypay-enroll-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: #053827;
+}
+
+.ypay-enroll-check small {
+  font-size: 0.77rem;
+  color: #4b6358;
+}
+
+.ypay-info-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  font-size: 0.84rem;
+  color: #78350f;
+}
+
 .ypay-badge.is-roster-not_enrolled {
   background: #f3f4f6;
   color: #4b5563;
@@ -2127,6 +3042,22 @@ onMounted(loadAll);
 .ypay-badge.is-roster-alumni {
   background: #e0e7ff;
   color: #3730a3;
+}
+
+.ypay-badge.is-roster-exited_ypay {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ypay-btn-danger {
+  background: #fef2f2;
+  border: 1px solid rgba(185, 28, 28, 0.24);
+  color: #b91c1c;
+}
+
+.ypay-btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: rgba(185, 28, 28, 0.45);
 }
 
 .ypay-badge.is-roster-linked {
@@ -2329,22 +3260,32 @@ onMounted(loadAll);
     line-height: 1.3;
   }
 
-  .ypay-tools {
+  .ypay-toolbar-main {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
   }
 
-  .ypay-tools-right {
+  .ypay-search-box {
+    flex: 0 0 auto;
     width: 100%;
-    flex-direction: column;
-    align-items: stretch;
   }
 
-  .ypay-search-box,
-  .ypay-search-box .pp-input,
-  .ypay-add-btn {
+  .ypay-select-wrap {
     width: 100%;
     min-width: 0;
+  }
+
+  .ypay-roster-controls {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .ypay-add-btn {
+    white-space: nowrap;
+    padding: 0 14px;
   }
 
   .ypay-report-bar {
@@ -2377,29 +3318,46 @@ onMounted(loadAll);
   }
 
   .ypay-refresh-btn {
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 40px;
+    min-height: 40px;
     padding: 0;
     justify-content: center;
+  }
+
+  .ypay-profile-btn {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 0.8rem;
   }
 
   .ypay-tabs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
     padding: 4px;
     border-bottom: none;
-    background: #eef5f1;
+    background: #ffffff;
+    border: 1px solid rgba(10, 92, 64, 0.14);
     border-radius: 14px;
+    box-shadow: 0 2px 8px -6px rgba(3, 41, 29, 0.18);
   }
 
   .ypay-tab {
+    flex-direction: column;
     justify-content: center;
-    padding: 9px 6px;
-    font-size: 0.78rem;
-    gap: 5px;
+    align-items: center;
+    padding: 8px 4px;
+    font-size: 0.74rem;
+    gap: 3px;
     border-radius: 10px;
     text-align: center;
+    border: none;
+    white-space: nowrap;
+  }
+
+  .ypay-tab-count {
+    font-size: 0.68rem;
+    padding: 1px 6px;
   }
 
   .ypay-tab-full {
@@ -2408,6 +3366,11 @@ onMounted(loadAll);
 
   .ypay-tab-short {
     display: inline;
+  }
+
+  .ypay-toggle-pill {
+    font-size: 0.76rem;
+    padding: 5px 10px;
   }
 
   .ypay-b-tab {

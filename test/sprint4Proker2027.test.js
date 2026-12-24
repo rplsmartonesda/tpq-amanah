@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   PROKER_2027_PATH,
+  DASHBOARD_PROKER_2027_PATH,
   YPAY_DASHBOARD_PATH,
   OPERATOR_YPAY_MENU_GROUPS,
   evaluateDashboardAccess,
@@ -35,12 +36,16 @@ test("HomeView includes public-safe Sinergi YPAY block without leaking budget or
   assert.equal(/\bS2\b|Magister/i.test(block), false, "Public block must not mention S2/Magister");
 });
 
-test("Route /proker-2027 exists and operator_ypay remains isolated strictly to /dashboard/ypay & /proker-2027", () => {
+test("Route /proker-2027 & /dashboard/proker-2027 exist and operator_ypay remains isolated strictly to Sinergi YPAY & Proker 2027", () => {
   const routerSrc = read("src/router/index.js");
   assert.ok(has(routerSrc, 'path: "/proker-2027"'));
   assert.ok(has(routerSrc, 'name: "Proker2027"'));
+  assert.ok(has(routerSrc, 'path: "proker-2027"'));
+  assert.ok(has(routerSrc, 'name: "DashboardProker2027"'));
+  assert.ok(has(routerSrc, "props: { embedded: true }"));
 
   assert.equal(isProker2027Path("/proker-2027"), true);
+  assert.equal(isProker2027Path("/dashboard/proker-2027"), true);
   assert.equal(isProker2027Path("/dashboard/users"), false);
 
   const op = { role: "operator_ypay", displayName: "Sdri. Dila" };
@@ -53,13 +58,17 @@ test("Route /proker-2027 exists and operator_ypay remains isolated strictly to /
     { allowed: true },
   );
   assert.deepEqual(
+    evaluateDashboardAccess(op, { path: DASHBOARD_PROKER_2027_PATH, meta: { role: ["admin", "guru", "operator_ypay"] } }),
+    { allowed: true },
+  );
+  assert.deepEqual(
     evaluateDashboardAccess(op, { path: "/dashboard/users", meta: { role: "admin" } }),
     { allowed: false, redirect: YPAY_DASHBOARD_PATH },
   );
 
-  // Sidebar for operator_ypay has ONLY Sinergi YPAY and Proker 2027
+  // Sidebar for operator_ypay has ONLY Sinergi YPAY and embedded Proker 2027
   const items = OPERATOR_YPAY_MENU_GROUPS.flatMap((g) => g.items.map((i) => i.to));
-  assert.deepEqual(items, ["/dashboard/ypay", "/proker-2027"]);
+  assert.deepEqual(items, ["/dashboard/ypay", "/dashboard/proker-2027"]);
 });
 
 test("Proker2027View enforces private PIN gate, official content, and zero forbidden wording", () => {

@@ -1,5 +1,5 @@
 <template>
-  <main :class="!bootLoading && !unlocked ? 'pk-shell is-gate lp lp-emerald lp-on-dark' : 'pk-shell'">
+  <main :class="shellClass">
     <!-- ================================================================= -->
     <!-- SKELETON LOADING STATE (FIRST VISIT / REFRESH)                    -->
     <!-- ================================================================= -->
@@ -152,8 +152,28 @@
     <!-- UNLOCKED INTERACTIVE PROKER 2027 PORTAL                           -->
     <!-- ================================================================= -->
     <div v-else class="pk-wrap">
-      <!-- Compact Executive Header -->
-      <header class="pk-header">
+      <!-- Official A4 Portrait Print Letterhead (shown ONLY on print) -->
+      <header class="pk-print-letterhead">
+        <img src="/logo-sm.png" alt="Logo TPQ Amanah" class="pk-print-logo" />
+        <div class="pk-print-kop">
+          <strong>TAMAN PENDIDIKAN AL-QUR'AN (TPQ) AMANAH SAWOTRATAP</strong>
+          <span>Sinergi Yayasan Penyantun Anak Yatim Piatu (YPAY) Amanah Sejahtera</span>
+          <small>Jl. Kertanegara No. 20, Dusun Tratap, Sawotratap, Kec. Gedangan, Kab. Sidoarjo · NSPQ 411235151939</small>
+        </div>
+        <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="Logo YPAY Amanah Sejahtera" class="pk-print-logo" @error="ypayLogoError = true" />
+      </header>
+
+      <div class="pk-print-dochead">
+        <h2>{{ overview.title }}</h2>
+        <div class="pk-print-meta">
+          <span><strong>Dokumen Internal:</strong> Sinergi TPQ Amanah &amp; YPAY Amanah Sejahtera</span>
+          <span><strong>Progres Tindak Lanjut:</strong> {{ overview.actionProgressSummary?.selesai || 0 }}/{{ overview.actionItems?.length || 8 }} selesai</span>
+          <span><strong>Dicetak:</strong> {{ printDateLabel }}</span>
+        </div>
+      </div>
+
+      <!-- Compact Executive Header (screen only; replaced by formal Kop Surat on print) -->
+      <header class="pk-header pk-no-print">
         <div class="pk-header-top">
           <div class="pk-brand-row">
             <div class="pk-dual-logo is-compact">
@@ -182,7 +202,7 @@
             </button>
 
             <router-link
-              v-if="staffDashboardLink"
+              v-if="!embedded && staffDashboardLink"
               :to="staffDashboardLink"
               class="pk-icon-btn"
               title="Ke Dashboard"
@@ -198,6 +218,7 @@
             </router-link>
 
             <button
+              v-if="!embedded"
               type="button"
               class="pk-icon-btn"
               :title="isGuestSession ? 'Keluar / Kunci Sesi' : 'Kembali ke Beranda'"
@@ -638,12 +659,28 @@
           </div>
         </div>
       </section>
+
+      <!-- Official Print Signature Footer (shown ONLY on print) -->
+      <footer class="pk-print-signatures">
+        <div class="pk-print-sig">
+          <p>Mengetahui,</p>
+          <strong>Pengurus YPAY Amanah Sejahtera</strong>
+          <div class="pk-print-sig-space"></div>
+          <span>( ............................................ )</span>
+        </div>
+        <div class="pk-print-sig">
+          <p>Sawotratap, {{ printDateLabel }}</p>
+          <strong>Kepala TPQ Amanah Sawotratap</strong>
+          <div class="pk-print-sig-space"></div>
+          <strong>( Ustadz Riski )</strong>
+        </div>
+      </footer>
     </div>
   </main>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onActivated, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "@/services/api";
 import "@/styles/landing.css";
@@ -652,6 +689,19 @@ import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useConfirm, useToast } from "@/composables/useToast";
 import { formatRupiah, homeRouteForRole } from "@/utils/ypayAccess";
+import {
+  fetchFreshYpay,
+  peekYpay,
+  putYpay,
+  setYpayOwner,
+  YPAY_CACHE_KEYS,
+} from "@/utils/ypayCache";
+
+defineOptions({ name: "Proker2027View" });
+
+const props = defineProps({
+  embedded: { type: Boolean, default: false },
+});
 
 const GUEST_TOKEN_KEY = "tpq_proker_2027_token";
 const STAFF_ROLES = new Set(["admin", "guru", "operator_ypay"]);
@@ -684,9 +734,28 @@ const authStore = useAuthStore();
 const { confirm } = useConfirm();
 const { success: showSuccess } = useToast();
 
-const bootLoading = ref(true);
-const unlocked = ref(false);
+const uidOf = () => authStore.user?.id || authStore.user?.uid || "";
+const isSignedInStaff = () =>
+  Boolean(authStore.isAuthenticated && STAFF_ROLES.has(authStore.user?.role) && authStore.token);
+
+if (isSignedInStaff()) {
+  setYpayOwner(uidOf());
+}
+
+const cachedOverview = isSignedInStaff() ? peekYpay(YPAY_CACHE_KEYS.prokerOverview)?.data || null : null;
+const cachedFeedback = isSignedInStaff() ? peekYpay(YPAY_CACHE_KEYS.prokerFeedback)?.data || null : null;
+
+const bootLoading = ref(!cachedOverview);
+const unlocked = ref(Boolean(cachedOverview));
+const lastLoadedAt = ref(cachedOverview ? peekYpay(YPAY_CACHE_KEYS.prokerOverview)?.at || 0 : 0);
 const activeTab = ref("pillars");
+
+const shellClass = computed(() => {
+  if (!bootLoading.value && !unlocked.value) {
+    return "pk-shell is-gate lp lp-emerald lp-on-dark";
+  }
+  return props.embedded ? "pk-shell is-embedded" : "pk-shell";
+});
 const isPrinting = ref(false);
 const ypayLogoError = ref(false);
 
@@ -698,10 +767,19 @@ const gateError = ref("");
 const activeToken = ref("");
 const isGuestSession = ref(false);
 
-const overview = ref(null);
-const feedbackList = ref([]);
+const overview = ref(cachedOverview);
+const feedbackList = ref(Array.isArray(cachedFeedback) ? cachedFeedback : []);
 const draftStatus = reactive({});
 const savingActionId = ref("");
+
+if (cachedOverview?.actionItems?.length) {
+  for (const item of cachedOverview.actionItems) {
+    draftStatus[item.id] = {
+      status: item.status || "menunggu_arahan",
+      progressNote: item.progressNote || "",
+    };
+  }
+}
 
 const feedbackForm = reactive({
   senderName: "",
@@ -796,18 +874,41 @@ function syncDrafts(items = []) {
 async function fetchPortalData(token, guestMode) {
   activeToken.value = token;
   isGuestSession.value = guestMode;
-  const [ovRes, fbRes] = await Promise.all([
-    api.get("/proker-2027/overview", authConfig()),
-    api.get("/proker-2027/feedback", authConfig()),
-  ]);
-  overview.value = ovRes.data;
-  feedbackList.value = Array.isArray(fbRes.data) ? fbRes.data : [];
+  if (!guestMode) {
+    setYpayOwner(uidOf());
+  }
+
+  let ovData;
+  let fbData;
+  if (!guestMode) {
+    [ovData, fbData] = await Promise.all([
+      fetchFreshYpay(YPAY_CACHE_KEYS.prokerOverview, () =>
+        api.get("/proker-2027/overview", authConfig()).then((r) => r.data),
+      ),
+      fetchFreshYpay(YPAY_CACHE_KEYS.prokerFeedback, () =>
+        api
+          .get("/proker-2027/feedback", authConfig())
+          .then((r) => (Array.isArray(r.data) ? r.data : [])),
+      ),
+    ]);
+  } else {
+    const [ovRes, fbRes] = await Promise.all([
+      api.get("/proker-2027/overview", authConfig()),
+      api.get("/proker-2027/feedback", authConfig()),
+    ]);
+    ovData = ovRes.data;
+    fbData = Array.isArray(fbRes.data) ? fbRes.data : [];
+  }
+
+  overview.value = ovData;
+  feedbackList.value = Array.isArray(fbData) ? fbData : [];
   syncDrafts(overview.value.actionItems || []);
 
   if (!feedbackForm.senderName && overview.value?.viewer?.displayName && !guestMode) {
     feedbackForm.senderName = overview.value.viewer.displayName;
     feedbackForm.senderRole = viewerLabel.value;
   }
+  lastLoadedAt.value = Date.now();
   unlocked.value = true;
 }
 
@@ -851,6 +952,7 @@ async function saveActionItem(item) {
       berjalan: all.filter((i) => i.status === "berjalan").length,
       selesai: all.filter((i) => i.status === "selesai").length,
     };
+    if (!isGuestSession.value) putYpay(YPAY_CACHE_KEYS.prokerOverview, overview.value);
   } catch (err) {
     gateError.value = err.response?.data?.error || "Gagal menyimpan status progres.";
   } finally {
@@ -875,6 +977,7 @@ async function submitFeedback() {
       authConfig(),
     );
     feedbackList.value = [data, ...feedbackList.value];
+    if (!isGuestSession.value) putYpay(YPAY_CACHE_KEYS.prokerFeedback, feedbackList.value);
     feedbackForm.message = "";
     feedbackNotice.value = "Terima kasih, masukan Anda tersimpan dan diteruskan ke Admin TPQ.";
   } catch (err) {
@@ -896,6 +999,7 @@ async function submitReply(fb) {
     );
     const idx = feedbackList.value.findIndex((x) => x.id === fb.id);
     if (idx >= 0) feedbackList.value[idx] = data;
+    if (!isGuestSession.value) putYpay(YPAY_CACHE_KEYS.prokerFeedback, feedbackList.value);
     replyDrafts[fb.id] = "";
   } catch (err) {
     feedbackError.value = err.response?.data?.error || "Gagal menyimpan balasan admin.";
@@ -921,6 +1025,7 @@ async function deleteFeedbackItem(fb) {
   try {
     await api.delete(`/proker-2027/feedback/${fb.id}`, authConfig());
     feedbackList.value = feedbackList.value.filter((x) => x.id !== fb.id);
+    if (!isGuestSession.value) putYpay(YPAY_CACHE_KEYS.prokerFeedback, feedbackList.value);
     delete replyDrafts[fb.id];
     showSuccess("Masukan berhasil dihapus");
   } catch (err) {
@@ -947,12 +1052,24 @@ function lockOrExit() {
   router.push("/");
 }
 
+const printDateLabel = computed(() =>
+  new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "long" }).format(new Date()),
+);
+
 function printPage() {
+  const prevTitle = document.title;
+  document.title = "Proker-TPQ-Amanah-2027-Live";
   isPrinting.value = true;
+  const restore = () => {
+    document.title = prevTitle;
+    isPrinting.value = false;
+    window.removeEventListener("afterprint", restore);
+  };
+  window.addEventListener("afterprint", restore, { once: true });
   setTimeout(() => {
     window.print();
-    isPrinting.value = false;
-  }, 80);
+    setTimeout(restore, 1200);
+  }, 90);
 }
 
 onMounted(async () => {
@@ -966,6 +1083,18 @@ onMounted(async () => {
     }
 
     if (authStore.isAuthenticated && STAFF_ROLES.has(authStore.user?.role) && authStore.token) {
+      setYpayOwner(uidOf());
+      if (!overview.value) {
+        const hit = peekYpay(YPAY_CACHE_KEYS.prokerOverview)?.data || null;
+        const fbHit = peekYpay(YPAY_CACHE_KEYS.prokerFeedback)?.data || null;
+        if (hit) {
+          overview.value = hit;
+          feedbackList.value = Array.isArray(fbHit) ? fbHit : [];
+          syncDrafts(hit.actionItems || []);
+          unlocked.value = true;
+          bootLoading.value = false;
+        }
+      }
       await fetchPortalData(authStore.token, false);
       return;
     }
@@ -992,6 +1121,12 @@ onMounted(async () => {
     bootLoading.value = false;
   }
 });
+
+onActivated(() => {
+  if (!unlocked.value || !activeToken.value) return;
+  if (Date.now() - lastLoadedAt.value < 20_000) return;
+  fetchPortalData(activeToken.value, isGuestSession.value).catch(() => {});
+});
 </script>
 
 <style scoped>
@@ -1001,6 +1136,16 @@ onMounted(async () => {
   color: #163026;
   padding: 20px 16px 64px;
   font-variant-numeric: tabular-nums;
+}
+
+.pk-shell.is-embedded {
+  min-height: auto;
+  background: transparent;
+  padding: 0 0 28px;
+}
+
+.pk-shell.is-embedded .pk-wrap {
+  max-width: 1180px;
 }
 
 .pk-shell.is-gate {
@@ -1447,15 +1592,40 @@ onMounted(async () => {
 
 /* Header */
 .pk-header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: linear-gradient(140deg, #042f22 0%, #064e3b 100%);
+  background: linear-gradient(135deg, #042f22 0%, #064e3b 62%, #0a5c44 100%);
   color: #ffffff;
-  padding: 16px 22px 18px;
-  border-radius: 20px;
+  padding: 18px 24px 20px;
+  border-radius: 22px;
   margin-bottom: 14px;
-  border: 1px solid rgba(252, 211, 77, 0.22);
+  border: 1px solid rgba(252, 211, 77, 0.28);
+  box-shadow: 0 20px 40px -26px rgba(3, 41, 29, 0.55);
+}
+
+.pk-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--lp-khatam-gold);
+  background-size: 68px 68px;
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.pk-header-text h1 {
+  text-wrap: balance;
+}
+
+.pk-print-letterhead,
+.pk-print-dochead,
+.pk-print-signatures {
+  display: none;
 }
 
 .pk-header-top {
@@ -2355,6 +2525,10 @@ onMounted(async () => {
     padding: 12px 12px 48px;
   }
 
+  .pk-shell.is-embedded {
+    padding: 0 0 24px;
+  }
+
   .pk-header {
     padding: 14px 16px 16px;
     border-radius: 18px;
@@ -2440,6 +2614,28 @@ onMounted(async () => {
   .pk-budget-total {
     width: 100%;
     text-align: left;
+  }
+
+  .pk-admin-edit .pk-input.is-sm,
+  .pk-admin-edit .pk-btn,
+  .pk-reply-form .pk-input.is-sm,
+  .pk-reply-form .pk-btn {
+    width: 100%;
+  }
+
+  .pk-reply-form {
+    flex-direction: column;
+  }
+
+  .pk-tl-item {
+    grid-template-columns: 26px 1fr;
+    gap: 8px;
+  }
+
+  .pk-tl-dot {
+    width: 24px;
+    height: 24px;
+    font-size: 0.7rem;
   }
 }
 
@@ -2551,20 +2747,292 @@ onMounted(async () => {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 11mm 11mm 12mm;
+  }
+
   .pk-no-print {
     display: none !important;
   }
 
   .pk-shell {
-    background: #ffffff;
-    padding: 0;
+    background: #ffffff !important;
+    padding: 0 !important;
+    color: #000000;
   }
 
-  .pk-header {
-    background: #064e3b !important;
-    color: #ffffff !important;
+  .pk-wrap {
+    max-width: none !important;
+  }
+
+  .pk-print-letterhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 7px;
+    margin-bottom: 9px;
+    border-bottom: 3px double #064e3b;
+  }
+
+  .pk-print-logo {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
+  .pk-print-kop {
+    flex: 1;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .pk-print-kop strong {
+    font-size: 11.5pt;
+    letter-spacing: 0.015em;
+    color: #064e3b;
+  }
+
+  .pk-print-kop span {
+    font-size: 8.8pt;
+    font-weight: 700;
+    color: #1f2937;
+  }
+
+  .pk-print-kop small {
+    font-size: 7.4pt;
+    color: #374151;
+  }
+
+  .pk-print-dochead {
+    display: block;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .pk-print-dochead h2 {
+    margin: 0 0 4px;
+    font-size: 11pt;
+    font-weight: 800;
+    color: #000000;
+  }
+
+  .pk-print-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    font-size: 8pt;
+    color: #334155;
+  }
+
+  .pk-stats-strip {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    border: 1px solid #94a3b8 !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    margin-bottom: 10px !important;
+    break-inside: avoid;
+  }
+
+  .pk-stat {
+    padding: 7px 9px !important;
+    border-right: 1px solid #cbd5e1 !important;
+    border-bottom: none !important;
+  }
+
+  .pk-stat:last-child {
+    border-right: none !important;
+  }
+
+  .pk-stat-num {
+    font-size: 12pt !important;
+  }
+
+  .pk-stat-num.is-text {
+    font-size: 9pt !important;
+  }
+
+  .pk-stat-title {
+    font-size: 8pt !important;
+  }
+
+  .pk-stat-sub {
+    font-size: 7pt !important;
+  }
+
+  .pk-section {
+    gap: 12px !important;
+    margin-bottom: 12px;
+  }
+
+  .pk-section-title {
+    font-size: 10.2pt !important;
+    margin-bottom: 6px !important;
+    padding-bottom: 3px;
+    border-bottom: 1px solid #cbd5e1;
+    break-after: avoid;
+  }
+
+  .pk-pillar-grid,
+  .pk-two-col,
+  .pk-enrichment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .pk-card,
+  .pk-budget-highlight,
+  .pk-tl-item,
+  .pk-matrix-card,
+  .pk-fb-card,
+  .pk-sched-row,
+  .pk-progress-box {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pk-card,
+  .pk-matrix-card,
+  .pk-fb-card,
+  .pk-progress-box {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 6px !important;
+    padding: 9px 11px !important;
+    font-size: 8.3pt !important;
+  }
+
+  .pk-card h3,
+  .pk-budget-head h2 {
+    font-size: 9.2pt !important;
+  }
+
+  .pk-schedule-list {
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  .pk-sched-row {
+    border: none !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 6px 10px !important;
+    font-size: 8pt !important;
+    grid-template-columns: 92px 1fr !important;
+  }
+
+  .pk-sched-row:last-child {
+    border-bottom: none !important;
+  }
+
+  .pk-sched-row.is-thursday {
+    margin: 0 !important;
+    padding: 6px 10px !important;
+    border-radius: 0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    background: #fffbeb !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .pk-tl-item {
+    grid-template-columns: 24px 1fr !important;
+    gap: 8px !important;
+  }
+
+  .pk-tl-dot {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 7pt !important;
+    margin-top: 8px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-tl-card {
+    margin-bottom: 7px !important;
+  }
+
+  .pk-budget-highlight {
+    background: #fffdf7 !important;
+    border: 1px solid #d4a72c !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-budget-total {
+    background: #064e3b !important;
+    color: #ffffff !important;
+    border: 1px solid #064e3b !important;
+    padding: 7px 12px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-budget-total strong {
+    font-size: 10.5pt !important;
+  }
+
+  .pk-budget-row {
+    padding: 5px 4px !important;
+    font-size: 8pt !important;
+  }
+
+  .pk-budget-row.is-sub,
+  .pk-budget-row.is-grand {
+    padding: 6px 8px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-feedback-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .pk-pill,
+  .pk-status-pill,
+  .pk-num-badge,
+  .pk-tl-period {
+    border: 1px solid #cbd5e1;
+    font-size: 7.2pt !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-progress-track,
+  .pk-progress-fill {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .pk-print-signatures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 18px;
+    padding-top: 8px;
+    break-inside: avoid;
+  }
+
+  .pk-print-sig {
+    text-align: center;
+    font-size: 8.8pt;
+    color: #000000;
+  }
+
+  .pk-print-sig p {
+    margin: 0 0 2px;
+  }
+
+  .pk-print-sig-space {
+    height: 48px;
   }
 }
 </style>

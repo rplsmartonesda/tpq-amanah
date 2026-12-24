@@ -300,16 +300,18 @@ export const useAuthStore = defineStore('auth', () => {
         setToken(null)
         sessionVerified = false
         clearApiCache()
-        // the wali portal's data on this phone (a shared phone keeps nothing of this parent)
+        // the wali & ypay portal data on this device (a shared device keeps nothing of the previous account)
         try {
-            const [{ clearWaliCache }, { resetWaliAnnouncements }] = await Promise.all([
+            const [{ clearWaliCache }, { resetWaliAnnouncements }, { clearYpayCache }] = await Promise.all([
                 import('@/utils/waliCache'),
                 import('@/composables/useWaliAnnouncements'),
+                import('@/utils/ypayCache'),
             ])
             clearWaliCache()
             resetWaliAnnouncements()
+            clearYpayCache()
         } catch (err) {
-            console.log('Wali cache clear error:', err)
+            console.log('Portal cache clear error:', err)
         }
     }
 

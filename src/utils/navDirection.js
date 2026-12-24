@@ -41,6 +41,7 @@ export function deepPageFor(path, role = 'guru') {
 export const TAB_ORDER = {
   admin: ['/dashboard', '/dashboard/santri', '/dashboard/pendaftaran', '/dashboard/kbm-monitor'],
   guru: ['/dashboard', '/dashboard/kbm', '/dashboard/attendance', '/dashboard/absen-santri'],
+  operator_ypay: ['/dashboard/ypay', '/dashboard/proker-2027'],
   wali: ['/wali', '/wali/izin', '/wali/pengumuman', '/wali/akun'],
 }
 

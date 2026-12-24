@@ -67,5 +67,22 @@ export function usePageTransition({ role = () => 'guru' } = {}) {
     })
   }
 
-  return { name, onBeforeLeave }
+  function onAfterLeave(el) {
+    if (!el || el.nodeType !== 1) return
+    el.classList.remove('page-leaving')
+    el.removeAttribute('aria-hidden')
+    el.removeAttribute('inert')
+    Object.assign(el.style, {
+      display: '',
+      position: '',
+      top: '',
+      left: '',
+      width: '',
+      margin: '',
+      boxSizing: '',
+      pointerEvents: '',
+    })
+  }
+
+  return { name, onBeforeLeave, onAfterLeave }
 }

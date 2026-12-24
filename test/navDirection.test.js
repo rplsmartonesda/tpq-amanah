@@ -102,7 +102,7 @@ test("both layouts slide their pages through the same composable; the old page l
   const dash = squash(read("src/views/dashboard/DashboardLayout.vue"));
   const wali = squash(read("src/views/wali/WaliLayout.vue"));
   for (const [name, src] of [["dashboard", dash], ["wali", wali]]) {
-    assert.ok(has(src, '<transition :name="pageTransition" @before-leave="onBeforeLeave">'), `${name}: dynamic transition name`);
+    assert.ok(has(src, '<transition :name="pageTransition" @before-leave="onBeforeLeave"'), `${name}: dynamic transition name`);
     assert.ok(has(src, "usePageTransition"), `${name}: uses the composable`);
   }
   assert.ok(!has(dash, '<transition name="fade" mode="out-in">'), "the old fade is gone");

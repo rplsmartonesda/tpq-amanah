@@ -857,6 +857,7 @@ const GURU = {
       items: [
         { label: 'Akses Khusus', desc: 'Muncul bila admin memberi akses tambahan (Monitor KBM, Pendaftaran, Riwayat WA Bot, Kegiatan, Dokumentasi, dll).' },
         { label: 'Profil Saya', to: '/dashboard/profile', desc: 'Data diri, nama sesuai KTP, dan tanda tangan (paraf, rapor, LPJ).' },
+        { label: 'Proker 2027', to: '/dashboard/proker-2027', desc: 'Dokumen Program Kerja & Rencana Pengembangan TPQ Amanah 2027 serta ruang masukan.' },
         { label: 'Panduan', to: '/dashboard/panduan', desc: 'Halaman ini.' },
       ],
     },
@@ -1052,7 +1053,7 @@ const ADMIN = {
       title: 'Yayasan & Proker',
       items: [
         { label: 'Sinergi YPAY', to: '/dashboard/ypay', desc: 'Sinkronisasi anak binaan YPAY (yatim & dhuafa), kelengkapan biodata, daftar belum terhubung, dan rekap SPP kolektif bulanan.' },
-        { label: 'Proker 2027', to: '/proker-2027', desc: 'Portal Program Kerja TPQ Amanah 2027: progres tindak lanjut pengurus YPAY & ruang tanggapan.' },
+        { label: 'Proker 2027', to: '/dashboard/proker-2027', desc: 'Portal Program Kerja TPQ Amanah 2027: progres tindak lanjut pengurus YPAY & ruang tanggapan.' },
       ],
     },
     {

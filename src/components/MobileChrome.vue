@@ -152,7 +152,7 @@ const NAV = {
   ],
   operator_ypay: [
     { key: 'ypay', to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
-    { key: 'proker', to: '/proker-2027', label: 'Proker 2027', icon: ICON.daftar },
+    { key: 'proker', to: '/dashboard/proker-2027', label: 'Proker 2027', icon: ICON.daftar },
     MENU,
   ],
 }

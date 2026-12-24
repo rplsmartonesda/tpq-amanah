@@ -3,6 +3,7 @@
 
 export const YPAY_DASHBOARD_PATH = "/dashboard/ypay";
 export const PROKER_2027_PATH = "/proker-2027";
+export const DASHBOARD_PROKER_2027_PATH = "/dashboard/proker-2027";
 export const YPAY_SPP_MONTHLY_RATE = 20000;
 
 export const YPAY_MENU_ICON =
@@ -22,7 +23,7 @@ export const OPERATOR_YPAY_MENU_GROUPS = Object.freeze([
         icon: YPAY_MENU_ICON,
       },
       {
-        to: PROKER_2027_PATH,
+        to: DASHBOARD_PROKER_2027_PATH,
         label: "Proker 2027",
         icon: PROKER_MENU_ICON,
       },
@@ -43,7 +44,12 @@ export function isYpayRoutePath(path) {
 
 export function isProker2027Path(path) {
   const p = String(path || "");
-  return p === PROKER_2027_PATH || p.startsWith(`${PROKER_2027_PATH}/`);
+  return (
+    p === PROKER_2027_PATH ||
+    p.startsWith(`${PROKER_2027_PATH}/`) ||
+    p === DASHBOARD_PROKER_2027_PATH ||
+    p.startsWith(`${DASHBOARD_PROKER_2027_PATH}/`)
+  );
 }
 
 /**
@@ -103,8 +109,10 @@ export function rosterStatusLabel(status) {
   return (
     {
       unlinked: "Belum Terhubung",
+      pending_tpq: "Menunggu ACC Admin",
       not_enrolled: "Belum Mengaji",
       alumni: "Alumni",
+      exited_ypay: "Keluar YPAY",
       linked: "Sudah Terhubung",
     }[status] || "Belum Terhubung"
   );

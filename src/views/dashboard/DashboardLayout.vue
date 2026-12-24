@@ -197,8 +197,10 @@
         <div v-show="!routeLoading" class="dashboard-page">
           <router-view v-slot="{ Component }">
             <!-- the old and the new page slide together; the direction follows where you are going (usePageTransition) -->
-            <transition :name="pageTransition" @before-leave="onBeforeLeave">
-              <component :is="Component" :key="$route.path" />
+            <transition :name="pageTransition" @before-leave="onBeforeLeave" @after-leave="onAfterLeave">
+              <keep-alive :include="KEEP_ALIVE_VIEWS">
+                <component :is="Component" :key="$route.path" />
+              </keep-alive>
             </transition>
           </router-view>
         </div>
@@ -252,7 +254,9 @@ const isAdmin = computed(() => authStore.isAdmin);
 const isGuru = computed(() => authStore.isGuru);
 const isOperatorYpay = computed(() => authStore.isOperatorYpay);
 
-const { name: pageTransition, onBeforeLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : isOperatorYpay.value ? "operator_ypay" : "guru") });
+const KEEP_ALIVE_VIEWS = ["YpayDashboardView", "Proker2027View"];
+
+const { name: pageTransition, onBeforeLeave, onAfterLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : isOperatorYpay.value ? "operator_ypay" : "guru") });
 
 // Pages a guru can be given as "akses khusus" (feature ids: backend utils/guru_features.js; routes: meta.feature)
 const SPECIAL_MENUS = [
@@ -329,7 +333,7 @@ const ADMIN_GROUPS = [
     title: 'Yayasan & Proker',
     items: [
       { to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
-      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
+      { to: '/dashboard/proker-2027', label: 'Proker 2027', icon: ICON.doc },
     ],
   },
   {
@@ -400,7 +404,7 @@ const menuGroups = computed(() => {
     key: 'bantuan',
     title: 'Bantuan & Proker',
     items: [
-      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
+      { to: '/dashboard/proker-2027', label: 'Proker 2027', icon: ICON.doc },
       { to: '/dashboard/panduan', label: 'Panduan', icon: ICON.book, badge: 'panduan' },
     ],
   })
