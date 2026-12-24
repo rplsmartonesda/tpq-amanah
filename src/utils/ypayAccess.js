@@ -2,10 +2,14 @@
 // Shared across router guards, DashboardLayout, MobileChrome, YpayDashboardView, and unit tests.
 
 export const YPAY_DASHBOARD_PATH = "/dashboard/ypay";
+export const PROKER_2027_PATH = "/proker-2027";
 export const YPAY_SPP_MONTHLY_RATE = 20000;
 
 export const YPAY_MENU_ICON =
   '<path d="M12 21s-7-4.5-9-9a5.4 5.4 0 0 1 9-5.8A5.4 5.4 0 0 1 21 12c-2 4.5-9 9-9 9z" />';
+
+export const PROKER_MENU_ICON =
+  '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />';
 
 export const OPERATOR_YPAY_MENU_GROUPS = Object.freeze([
   {
@@ -16,6 +20,11 @@ export const OPERATOR_YPAY_MENU_GROUPS = Object.freeze([
         to: YPAY_DASHBOARD_PATH,
         label: "Sinergi YPAY",
         icon: YPAY_MENU_ICON,
+      },
+      {
+        to: PROKER_2027_PATH,
+        label: "Proker 2027",
+        icon: PROKER_MENU_ICON,
       },
     ],
   },
@@ -30,6 +39,11 @@ export function homeRouteForRole(role) {
 export function isYpayRoutePath(path) {
   const p = String(path || "");
   return p === YPAY_DASHBOARD_PATH || p.startsWith(`${YPAY_DASHBOARD_PATH}/`);
+}
+
+export function isProker2027Path(path) {
+  const p = String(path || "");
+  return p === PROKER_2027_PATH || p.startsWith(`${PROKER_2027_PATH}/`);
 }
 
 /**
@@ -47,9 +61,9 @@ export function evaluateDashboardAccess(user, to = {}) {
     return { allowed: false, redirect: homeRouteForRole(role) };
   }
 
-  // Strict isolation for operator_ypay: ONLY /dashboard/ypay is accessible.
+  // Strict isolation for operator_ypay: ONLY /dashboard/ypay and /proker-2027 are accessible.
   if (role === "operator_ypay") {
-    if (!isYpayRoutePath(path)) {
+    if (!isYpayRoutePath(path) && !isProker2027Path(path)) {
       return { allowed: false, redirect: YPAY_DASHBOARD_PATH };
     }
     return { allowed: true };

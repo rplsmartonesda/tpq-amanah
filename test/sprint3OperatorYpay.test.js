@@ -57,11 +57,13 @@ test("RBAC route guard: guru is blocked from /dashboard/ypay; admin is allowed",
   assert.deepEqual(evaluateDashboardAccess(admin, ypayRoute), { allowed: true });
 });
 
-test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY; admin sees Sinergi YPAY & can manage operator_ypay", () => {
+test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY (+ Proker 2027); admin sees Sinergi YPAY & can manage operator_ypay", () => {
   assert.equal(OPERATOR_YPAY_MENU_GROUPS.length, 1);
-  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items.length, 1);
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items.length, 2);
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].to, "/dashboard/ypay");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].label, "Sinergi YPAY");
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].to, "/proker-2027");
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].label, "Proker 2027");
 
   const layout = read("src/views/dashboard/DashboardLayout.vue");
   assert.ok(has(layout, "if (isOperatorYpay.value) return OPERATOR_YPAY_MENU_GROUPS"));

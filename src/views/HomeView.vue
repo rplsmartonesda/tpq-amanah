@@ -1840,6 +1840,105 @@
     </section>
 
     <!-- ================================================================= -->
+    <!-- 12b. SINERGI TPQ AMANAH & YPAY AMANAH SEJAHTERA                   -->
+    <!-- ================================================================= -->
+    <section
+      id="sinergi-ypay"
+      aria-labelledby="sinergi-ypay-title"
+      class="lp-section lp-ivory scroll-mt-28 !py-14 lg:!py-16"
+    >
+      <div class="lp-wrap">
+        <div
+          class="p-6 overflow-hidden border lp-card sm:p-10 border-emerald-900/15 bg-gradient-to-br from-white via-emerald-50/35 to-amber-50/40"
+        >
+          <div class="grid items-center gap-8 lg:grid-cols-12">
+            <!-- Dual Logo Collaboration -->
+            <div class="flex flex-col items-center justify-center lg:col-span-4">
+              <div
+                class="inline-flex items-center gap-4 px-6 py-4 bg-white border shadow-sm rounded-2xl border-emerald-900/10"
+              >
+                <img
+                  src="/logo-sm.png"
+                  alt="Logo TPQ Amanah Sawotratap"
+                  width="64"
+                  height="64"
+                  loading="lazy"
+                  decoding="async"
+                  class="object-contain w-16 h-16"
+                />
+                <span
+                  class="text-lg font-extrabold text-amber-600 select-none"
+                  aria-hidden="true"
+                  >&times;</span
+                >
+                <img
+                  v-if="!ypayLogoError"
+                  src="/logo-ypay.png"
+                  alt="Logo YPAY Amanah Sejahtera"
+                  width="64"
+                  height="64"
+                  loading="lazy"
+                  decoding="async"
+                  class="object-contain w-16 h-16"
+                  @error="ypayLogoError = true"
+                />
+                <span
+                  v-else
+                  class="inline-flex items-center justify-center w-16 h-16 text-sm font-extrabold border rounded-full bg-emerald-900 text-amber-200 border-amber-400/50"
+                  role="img"
+                  aria-label="YPAY Amanah Sejahtera"
+                >
+                  YPAY
+                </span>
+              </div>
+              <p class="mt-3 text-xs font-semibold tracking-wide uppercase text-emerald-900/75">
+                Satu Naungan · Satu Semangat Pembinaan
+              </p>
+            </div>
+
+            <!-- Public-Safe Narrative -->
+            <div class="text-center lg:col-span-8 lg:text-left">
+              <p
+                class="mb-2 text-xs font-bold tracking-widest uppercase text-amber-700"
+              >
+                Kolaborasi Kelembagaan
+              </p>
+              <h2
+                id="sinergi-ypay-title"
+                class="mb-3 text-2xl font-extrabold tracking-tight sm:text-3xl lp-ink"
+              >
+                Sinergi Bersama YPAY Amanah Sejahtera
+              </h2>
+              <p class="text-sm leading-relaxed sm:text-base lp-body">
+                TPQ Amanah Sawotratap berada dalam satu naungan gedung bersama
+                <strong class="font-semibold lp-ink"
+                  >Yayasan Penyantun Anak Yatim Piatu (YPAY) Amanah Sejahtera</strong
+                >. Sinergi ini hadir sebagai wadah pembinaan baca tulis Al-Qur'an
+                dan akhlakul karimah yang ramah, tertib, dan berkelanjutan—baik
+                bagi putra-putri masyarakat sekitar maupun anak-anak binaan
+                yayasan.
+              </p>
+              <div
+                class="flex flex-wrap items-center justify-center gap-4 pt-5 mt-5 border-t lg:justify-between border-emerald-900/10"
+              >
+                <span class="text-xs font-medium text-stone-600">
+                  Didukung pembelajaran At-Tartil terstruktur &amp; komunikasi orang tua melalui notifikasi real-time.
+                </span>
+                <router-link
+                  to="/proker-2027"
+                  class="inline-flex items-center gap-1.5 text-xs font-semibold transition-colors text-emerald-800/85 hover:text-emerald-950 underline underline-offset-4 decoration-amber-600/50"
+                >
+                  <span>Portal Proker 2027 (Internal Pengurus)</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </router-link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
     <!-- 13. KONTAK & LOKASI                                                -->
     <!-- ================================================================= -->
     <section
@@ -2178,6 +2277,7 @@ const mapSrc =
   "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d699.4818002710372!2d112.73616627742456!3d-7.368846491983087!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2dd7e4957994e827%3A0x930e5eb7e09fb557!2sJl.%20Kertanegara%20No.20%2C%20Dusun%20Tratap%2C%20Sawotratap%2C%20Kec.%20Gedangan%2C%20Kabupaten%20Sidoarjo%2C%20Jawa%20Timur%2061256%2C%20Indonesia!5e0!3m2!1sid!2sus!4v1770188895319!5m2!1sid!2sus";
 
 // Lazy loading for Google Maps
+const ypayLogoError = ref(false);
 const mapRef = ref(null);
 
 // The floating buttons only appear where the same actions are not already on screen.

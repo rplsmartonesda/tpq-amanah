@@ -300,6 +300,7 @@ const ADMIN_GROUPS = [
     items: [
       { to: '/dashboard/santri', label: 'Kelola Santri', icon: ICON.santri },
       { to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
+      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
       { to: '/dashboard/pendaftaran', label: 'Pendaftaran', icon: ICON.daftar, badge: 'pendaftaran' },
       { to: '/dashboard/wali-santri', label: 'Data Wali Santri', icon: ICON.wali, badge: 'wali' },
       { to: '/dashboard/hubungi-wali', label: 'Hubungi Wali', icon: ICON.phone },
@@ -383,7 +384,14 @@ const menuGroups = computed(() => {
       items: specialMenus.value.map((m) => ({ to: m.to, label: m.label, icon: m.icon, badge: m.id === 'pendaftaran' ? 'pendaftaran' : m.id === 'gallery-manage' ? 'komentar' : '' })),
     })
   }
-  groups.push(BANTUAN)
+  groups.push({
+    key: 'bantuan',
+    title: 'Bantuan & Proker',
+    items: [
+      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
+      { to: '/dashboard/panduan', label: 'Panduan', icon: ICON.book, badge: 'panduan' },
+    ],
+  })
   groups.push({ key: 'akun', title: 'Akun', items: [{ to: '/dashboard/profile', label: 'Profil Saya', icon: ICON.person }] })
   return groups
 })

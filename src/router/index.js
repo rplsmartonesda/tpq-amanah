@@ -7,6 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import {
   evaluateDashboardAccess,
   homeRouteForRole,
+  isProker2027Path,
   isYpayRoutePath,
   YPAY_DASHBOARD_PATH,
 } from "../utils/ypayAccess";
@@ -31,6 +32,11 @@ const routes = [
     path: "/login",
     name: "Login",
     component: () => import("../views/LoginView.vue"),
+  },
+  {
+    path: "/proker-2027",
+    name: "Proker2027",
+    component: () => import("../views/Proker2027View.vue"),
   },
   {
     path: "/a/:code",
@@ -604,7 +610,7 @@ router.beforeEach(async (to, from, next) => {
     });
     if (!decision.allowed) {
       next(decision.redirect);
-    } else if (isOperatorYpay && !isYpayRoutePath(to.path)) {
+    } else if (isOperatorYpay && !isYpayRoutePath(to.path) && !isProker2027Path(to.path)) {
       next(YPAY_DASHBOARD_PATH);
     } else {
       next();
