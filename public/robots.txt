@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /proker-2027
+Disallow: /docs/

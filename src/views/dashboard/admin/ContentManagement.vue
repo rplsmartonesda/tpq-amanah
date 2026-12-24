@@ -152,7 +152,7 @@ const content = ref({
     address: 'JL. Kertanegara Nomor 20, Sawotratap, Gedangan, Sidoarjo',
     phone: '+62 812 3456 7890',
     email: 'tpqamanah@gmail.com',
-    schedule: 'Senin - Jumat: 15:30 - 17:30 WIB'
+    schedule: 'Senin - Jumat: Sesi Sore 15:30 - 17:00 WIB & Sesi Malam 18:00 - 19:30 WIB'
   },
   // Documents are shown unless listed in hiddenIds.
   legalitas: {

@@ -488,3 +488,207 @@ export function buildRegistrationWorkbook(ExcelJS, { rows, steps, shown, status,
   })
   return workbook
 }
+
+/* ------------------------------------------------------------------ Sinergi YPAY Bulanan */
+
+const safeExcelText = (val) => {
+  const s = String(val ?? '')
+  return /^[\s]*[=+\-@\t\r]/.test(s) ? `'${s}` : s
+}
+
+const formatMonthId = (monthStr = '') => {
+  const m = String(monthStr).match(/^(\d{4})-(\d{2})$/)
+  if (!m) return monthStr || '-'
+  const idx = Number(m[2]) - 1
+  return `${MONTHS[idx] || m[2]} ${m[1]}`
+}
+
+export const ypayReportFilename = ({ month = '' } = {}) =>
+  `Rekap-SPP-YPAY-${month || dateStamp()}.xlsx`
+
+/**
+ * Styled .xlsx workbook for monthly YPAY collective SPP & attendance report.
+ * Ready for Bendahara YPAY in Excel (Indonesia locale friendly, Rp currency format, Grand Total & signature block).
+ */
+export function buildYpayMonthlyWorkbook(ExcelJS, { report, exportedAt = new Date() }) {
+  const month = report?.month || dateStamp(exportedAt).slice(0, 7)
+  const monthLabel = formatMonthId(month)
+  const rows = Array.isArray(report?.rows) ? report.rows : []
+  const totals = report?.totals || {
+    totalBinaanAktif: rows.length,
+    yatimCount: 0,
+    dhuafaCount: 0,
+    totalSppYayasan: 0,
+    grandTotalSpp: 0,
+    attendance: { hadir: 0, izin: 0, sakit: 0, alfa: 0, total: 0 },
+  }
+  const rate = Number(report?.sppMonthlyRate) || 20000
+
+  const workbook = createWorkbook(ExcelJS, {
+    subject: `Rekap Kehadiran & SPP Kolektif YPAY - ${monthLabel}`,
+    createdAt: exportedAt,
+  })
+
+  const categoryCell = (status) => {
+    if (status === 'yatim_ypay') return { v: 'Yatim YPAY', fill: COLORS.ok, align: 'center' }
+    if (status === 'dhuafa_ypay') return { v: "Dhuafa' YPAY", fill: COLORS.info, align: 'center' }
+    return { v: 'Reguler', align: 'center' }
+  }
+
+  const biodataCell = (r) => {
+    if (r.dynamicDataStatus === 'complete') return { v: 'Lengkap', fill: COLORS.ok, align: 'center' }
+    const missing = (r.missingFields || []).join(', ')
+    return { v: missing ? `Belum Lengkap (${missing})` : 'Belum Lengkap', fill: COLORS.warn, align: 'center' }
+  }
+
+  const { sheet, lastDataRow } = addTableSheet(workbook, `Rekap ${month}`, {
+    title: `REKAPITULASI KEHADIRAN & TAGIHAN SPP KOLEKTIF YPAY — ${monthLabel.toUpperCase()}`,
+    lines: [
+      `TPQ Amanah Sawotratap × YPAY Amanah Sejahtera · Diekspor ${timeStamp(exportedAt)}`,
+      `Binaan Aktif: ${totals.totalBinaanAktif} santri (${totals.yatimCount || 0} Yatim, ${totals.dhuafaCount || 0} Dhuafa') · Ditanggung Yayasan: ${totals.totalSppYayasan} santri · Tarif: Rp${rate.toLocaleString('id-ID')}/bulan`,
+    ],
+    columns: [
+      { header: 'No', width: 6, align: 'center' },
+      { header: 'No. Induk', width: 24, text: true, align: 'center' },
+      { header: 'Nama Santri', width: 32, text: true },
+      { header: 'Jilid / Marhalah', width: 16, align: 'center' },
+      { header: 'Kategori Binaan', width: 16, align: 'center' },
+      { header: 'Pembayar SPP', width: 14, align: 'center' },
+      { header: 'Kelengkapan Biodata', width: 24, align: 'center' },
+      { header: 'Hadir', width: 9, align: 'center', numFmt: '#,##0' },
+      { header: 'Izin', width: 8, align: 'center', numFmt: '#,##0' },
+      { header: 'Sakit', width: 8, align: 'center', numFmt: '#,##0' },
+      { header: 'Alfa', width: 8, align: 'center', numFmt: '#,##0' },
+      { header: 'Total Pertemuan', width: 15, align: 'center', numFmt: '#,##0' },
+      { header: 'SPP Bulanan', width: 18, align: 'right', numFmt: '"Rp"#,##0' },
+    ],
+    rows: rows.map((r, idx) => [
+      idx + 1,
+      safeExcelText(r.nomorInduk || '-'),
+      safeExcelText(r.name || ''),
+      r.classLabel || '-',
+      categoryCell(r.binaanStatus),
+      r.sppPayer === 'yayasan'
+        ? { v: 'Yayasan', fill: COLORS.warn, bold: true, align: 'center' }
+        : { v: 'Mandiri', align: 'center' },
+      biodataCell(r),
+      r.attendance?.hadir ?? 0,
+      r.attendance?.izin ?? 0,
+      r.attendance?.sakit ?? 0,
+      r.attendance?.alfa ?? 0,
+      r.attendance?.total ?? 0,
+      Number(r.sppAmount) || 0,
+    ]),
+    freezeColumns: 3,
+    filter: rows.length > 0,
+    landscape: false,
+  })
+
+  // Append Grand Total row directly below data rows
+  const totalRowIdx = lastDataRow + 1
+  const totalBorder = {
+    top: { style: 'medium', color: { argb: COLORS.header } },
+    bottom: { style: 'double', color: { argb: COLORS.header } },
+    left: { style: 'thin', color: { argb: COLORS.border } },
+    right: { style: 'thin', color: { argb: COLORS.border } },
+  }
+  sheet.mergeCells(totalRowIdx, 1, totalRowIdx, 7)
+  const labelCell = sheet.getCell(totalRowIdx, 1)
+  labelCell.value = `GRAND TOTAL TAGIHAN KOLEKTIF YPAY (${monthLabel.toUpperCase()})`
+  labelCell.alignment = { vertical: 'middle', horizontal: 'right' }
+
+  const att = totals.attendance || { hadir: 0, izin: 0, sakit: 0, alfa: 0, total: 0 }
+  const totalValues = [
+    [8, att.hadir ?? 0, 'center', '#,##0'],
+    [9, att.izin ?? 0, 'center', '#,##0'],
+    [10, att.sakit ?? 0, 'center', '#,##0'],
+    [11, att.alfa ?? 0, 'center', '#,##0'],
+    [12, att.total ?? 0, 'center', '#,##0'],
+    [13, Number(totals.grandTotalSpp) || 0, 'right', '"Rp"#,##0'],
+  ]
+  for (const [col, val, align, fmt] of totalValues) {
+    const c = sheet.getCell(totalRowIdx, col)
+    c.value = val
+    c.alignment = { vertical: 'middle', horizontal: align }
+    c.numFmt = fmt
+  }
+  for (let col = 1; col <= 13; col += 1) {
+    const c = sheet.getCell(totalRowIdx, col)
+    c.font = { bold: true, size: 11, color: { argb: COLORS.header } }
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F5E9' } }
+    c.border = totalBorder
+  }
+  sheet.getRow(totalRowIdx).height = 26
+
+  // Signature block below table (print-ready inside Excel too)
+  const sigTop = totalRowIdx + 3
+  sheet.mergeCells(sigTop, 2, sigTop, 5)
+  sheet.getCell(sigTop, 2).value = 'Mengetahui,'
+  sheet.getCell(sigTop, 2).alignment = { horizontal: 'center' }
+  sheet.mergeCells(sigTop + 1, 2, sigTop + 1, 5)
+  sheet.getCell(sigTop + 1, 2).value = 'Pengurus / Bendahara YPAY Amanah Sejahtera'
+  sheet.getCell(sigTop + 1, 2).font = { bold: true }
+  sheet.getCell(sigTop + 1, 2).alignment = { horizontal: 'center' }
+  sheet.mergeCells(sigTop + 5, 2, sigTop + 5, 5)
+  sheet.getCell(sigTop + 5, 2).value = '( .................................................... )'
+  sheet.getCell(sigTop + 5, 2).alignment = { horizontal: 'center' }
+
+  const kepalaName = String(report.kepala?.name || '').trim() || 'Ustadz Riski'
+  const printDate = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long' }).format(exportedAt)
+  sheet.mergeCells(sigTop, 9, sigTop, 13)
+  sheet.getCell(sigTop, 9).value = `Sawotratap, ${printDate}`
+  sheet.getCell(sigTop, 9).alignment = { horizontal: 'center' }
+  sheet.mergeCells(sigTop + 1, 9, sigTop + 1, 13)
+  sheet.getCell(sigTop + 1, 9).value = 'Kepala TPQ Amanah Sawotratap'
+  sheet.getCell(sigTop + 1, 9).font = { bold: true }
+  sheet.getCell(sigTop + 1, 9).alignment = { horizontal: 'center' }
+  sheet.mergeCells(sigTop + 5, 9, sigTop + 5, 13)
+  sheet.getCell(sigTop + 5, 9).value = `( ${kepalaName} )`
+  sheet.getCell(sigTop + 5, 9).font = { bold: true }
+  sheet.getCell(sigTop + 5, 9).alignment = { horizontal: 'center' }
+
+  // Embed Kepala TPQ digital signature PNG when running in browser
+  const sigPng = renderSignaturePngBase64(report.kepala?.signature)
+  if (sigPng && typeof workbook.addImage === 'function') {
+    const imageId = workbook.addImage({ base64: sigPng, extension: 'png' })
+    sheet.addImage(imageId, {
+      tl: { col: 9.2, row: sigTop + 1.1 },
+      ext: { width: 148, height: 64 },
+    })
+  }
+
+  return workbook
+}
+
+function renderSignaturePngBase64(sig) {
+  if (!sig?.d || typeof document === 'undefined' || typeof Path2D === 'undefined') return null
+  try {
+    const w = 360
+    const h = 156
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    const srcW = Number(sig.w) || 300
+    const srcH = Number(sig.h) || 150
+    const pad = 14
+    const scale = Math.min((w - pad * 2) / srcW, (h - pad * 2) / srcH)
+    const ox = (w - srcW * scale) / 2
+    const oy = (h - srcH * scale) / 2
+
+    ctx.save()
+    ctx.translate(ox, oy)
+    ctx.scale(scale, scale)
+    ctx.strokeStyle = '#1f3b8f'
+    ctx.lineWidth = Math.max(2.2, 3.2 / scale)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.stroke(new Path2D(sig.d))
+    ctx.restore()
+    return canvas.toDataURL('image/png')
+  } catch {
+    return null
+  }
+}

@@ -4,6 +4,13 @@ import { isChunkLoadError, recoverFromChunkError } from "@/utils/chunkRecovery";
 
 import HomeView from "../views/HomeView.vue";
 import { useAuthStore } from "../stores/auth";
+import {
+  evaluateDashboardAccess,
+  homeRouteForRole,
+  isProker2027Path,
+  isYpayRoutePath,
+  YPAY_DASHBOARD_PATH,
+} from "../utils/ypayAccess";
 
 const routes = [
   {
@@ -25,6 +32,11 @@ const routes = [
     path: "/login",
     name: "Login",
     component: () => import("../views/LoginView.vue"),
+  },
+  {
+    path: "/proker-2027",
+    name: "Proker2027",
+    component: () => import("../views/Proker2027View.vue"),
   },
   {
     path: "/a/:code",
@@ -150,6 +162,13 @@ const routes = [
         component: () =>
           import("../views/dashboard/admin/AdminSantriView.vue"),
         meta: { role: ["admin", "guru"] },
+      },
+      {
+        path: "ypay",
+        name: "YpayDashboard",
+        component: () =>
+          import("../views/dashboard/ypay/YpayDashboardView.vue"),
+        meta: { role: ["admin", "operator_ypay"] },
       },
       {
         path: "admin-attendance",
@@ -461,6 +480,7 @@ const routes = [
         }
       }
       if (!auth.isAuthenticated) return true;
+      if (auth.user?.role === "operator_ypay") return { path: YPAY_DASHBOARD_PATH };
       return { path: auth.user?.role === "wali" ? "/wali/panduan" : "/dashboard/panduan", query: to.query, hash: to.hash };
     },
   },
@@ -491,8 +511,8 @@ const router = createRouter({
   },
 });
 
-// Where a signed-in person belongs: wali santri have their own portal, staff the dashboard.
-const homeFor = (user) => (user?.role === "wali" ? "/wali" : "/dashboard");
+// Where a signed-in person belongs: wali santri -> /wali, operator_ypay -> /dashboard/ypay, staff -> /dashboard.
+const homeFor = (user) => homeRouteForRole(user?.role);
 
 function getSafeRedirect(redirect, fallback = "/dashboard") {
   if (typeof redirect !== "string") return fallback;
@@ -516,7 +536,12 @@ function scheduleDeferredAuthCheck(authStore, delayMs = 1500) {
     }
     const current = router.currentRoute.value;
     if (current.name === "Login" && authStore.isAuthenticated) {
-      const isWali = authStore.user?.role === "wali";
+      const role = authStore.user?.role;
+      if (role === "operator_ypay") {
+        router.replace(YPAY_DASHBOARD_PATH);
+        return;
+      }
+      const isWali = role === "wali";
       const target = getSafeRedirect(current.query.redirect, homeFor(authStore.user));
       router.replace(
         isWali && !target.startsWith("/wali")
@@ -561,6 +586,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const isWali = authStore.user?.role === "wali";
+  const isOperatorYpay = authStore.user?.role === "operator_ypay";
   const inWaliPortal = to.matched.some((r) => r.meta.wali);
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     // a wali coming from a WhatsApp link: open the login on the wali tab
@@ -568,31 +594,26 @@ router.beforeEach(async (to, from, next) => {
     if (inWaliPortal) query.as = "wali";
     next({ name: "Login", query });
   } else if (to.name === "Login" && authStore.isAuthenticated) {
+    if (isOperatorYpay) {
+      next(YPAY_DASHBOARD_PATH);
+      return;
+    }
     const target = getSafeRedirect(to.query.redirect, homeFor(authStore.user));
     next(isWali && !target.startsWith("/wali") ? "/wali" : !isWali && target.startsWith("/wali") ? "/dashboard" : target);
   } else if (authStore.isAuthenticated && to.meta.requiresAuth && isWali !== inWaliPortal) {
     // a wali never sees the staff dashboard, staff never the wali portal
     next(homeFor(authStore.user));
-  } else if (to.meta.role) {
-    const requiredRoles = Array.isArray(to.meta.role)
-      ? to.meta.role
-      : [to.meta.role];
-    const userRole = authStore.user?.role;
-    const userPermissions = authStore.user?.permissions?.features || [];
-
-    // Check if user has required role
-    if (requiredRoles.includes(userRole)) {
-      next();
-    }
-    // A guru the admin gave this page as "akses khusus" (meta.feature, see backend utils/guru_features.js)
-    else if (
-      userRole === "guru" &&
-      to.meta.feature &&
-      userPermissions.includes(to.meta.feature)
-    ) {
-      next();
+  } else if (authStore.isAuthenticated && to.meta.requiresAuth) {
+    const decision = evaluateDashboardAccess(authStore.user, {
+      path: to.path,
+      meta: { ...to.meta, wali: inWaliPortal },
+    });
+    if (!decision.allowed) {
+      next(decision.redirect);
+    } else if (isOperatorYpay && !isYpayRoutePath(to.path) && !isProker2027Path(to.path)) {
+      next(YPAY_DASHBOARD_PATH);
     } else {
-      next({ name: "DashboardHome" });
+      next();
     }
   } else {
     next();

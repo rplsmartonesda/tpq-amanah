@@ -40,7 +40,7 @@ test("Absensi guru checks the sesi start for Hadir and holidays for Izin/Sakit",
   assert.ok(has(attendance, ":disabled=\"hadirClosed\""));
   assert.ok(has(attendance, "api.get('/attendance/hadir-window', { params: { includeHoliday: 1 }, cache: false })"));
   assert.ok(has(attendance, ":disabled=\"!!modalHoliday\""));
-  assert.ok(has(kbm, "const slotNotOpen = (slot) => targetDate.value === getTodayWibString() && wibClockNow() < (SLOT_START[slot] || '15:00');"));
+  assert.ok(has(kbm, "const slotNotOpen = (slot) => targetDate.value === getTodayWibString() && wibClockNow() < (SLOT_START[slot] || '15:30');"));
 });
 
 test("Portal wali: an alfa of the last 7 days can be reported, with the right status and a note; its state is shown", () => {

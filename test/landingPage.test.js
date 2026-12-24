@@ -231,3 +231,22 @@ test("Landing page surfaces Portal Wali entry, interactive 90-min routine, and m
   assert.ok(homeViewSrc.includes("rounded-t-[9rem] sm:rounded-t-[14rem] sm:pt-24"), "Mihrab registration panel scales arch proportionally on mobile");
   assert.ok(homeViewSrc.includes("flex flex-col items-center gap-4 p-5 text-center lp-card sm:flex-row sm:items-start sm:text-left"), "Contact address card centers vertically on mobile");
 });
+
+test("HomeView supports dynamic 8 active asatidz with PGPQ syahadah, no S2/Magister on Ustadz Aminulloh, and fallback stats 76 santri / 8 asatidz", () => {
+  for (const name of [
+    "Ustadz Riski",
+    "Ustadzah Aini",
+    "Ustadzah Ella",
+    "Ustadzah Febi",
+    "Ustadz Nurul",
+    "Ustadzah Annifa",
+    "Ustadzah Bilqis",
+    "Ustadz Aminulloh",
+  ]) {
+    assert.ok(homeViewSrc.includes(name), `Fallback asatidz includes ${name}`);
+  }
+  assert.ok(homeViewSrc.includes("Bersyahadah PGPQ"), "Displays PGPQ syahadah badge");
+  assert.doesNotMatch(homeViewSrc, /Aminulloh[^\n]*\b(S2|Magister|M\.Pd|M\.Ag)\b/i, "No S2/Magister title on Ustadz Aminulloh");
+  assert.ok(homeViewSrc.includes('rawValue: 76, suffix: "", displayValue: "76", label: "Santri Aktif"'), "Fallback santri count is 76");
+  assert.ok(homeViewSrc.includes('rawValue: 8, suffix: "", displayValue: "8", label: "Asatidz Pembimbing"'), "Fallback asatidz count is 8");
+});

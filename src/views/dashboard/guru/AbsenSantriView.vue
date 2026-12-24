@@ -59,7 +59,7 @@
     <div v-if="sheet && sheet.daysBack === 0 && !sheet.dayOff" ref="hintWrap" class="as-hint-wrap">
       <!-- Desktop: concise inline hint; Mobile: compact tooltip trigger so it does not eat screen space -->
       <p class="as-hint as-hint-desktop">
-        Absen dibuka saat ngaji dimulai (Sore 15.00, Malam 18.00) dan bisa diubah sampai pukul 24.00 hari itu. Esok paginya masih bisa
+        Absen dibuka saat ngaji dimulai (Sore 15.30, Malam 18.00) dan bisa diubah sampai pukul 24.00 hari itu. Esok paginya masih bisa
         sampai pukul 12.00 dengan konfirmasi (guru koordinator diberi kabar). Setelahnya hanya admin atau guru dengan akses khusus.
       </p>
       <div class="as-hint-mobile">
@@ -84,7 +84,7 @@
           role="tooltip"
         >
           <p>
-            Absen dibuka saat ngaji dimulai (Sore 15.00, Malam 18.00) dan bisa diubah sampai pukul 24.00 hari itu. Esok paginya masih bisa
+            Absen dibuka saat ngaji dimulai (Sore 15.30, Malam 18.00) dan bisa diubah sampai pukul 24.00 hari itu. Esok paginya masih bisa
             sampai pukul 12.00 dengan konfirmasi (guru koordinator diberi kabar). Setelahnya hanya admin atau guru dengan akses khusus.
           </p>
           <button type="button" class="as-hint-close" aria-label="Tutup keterangan jam absen" @click="hintOpen = false">×</button>
@@ -737,7 +737,7 @@ function groupGap(g) {
   if (!sh || !g.own || !isLive.value || !sh.responsible) return null
   // before anyone opened today's sesi there is nobody to name yet (until the sesi ends: then the coordinators)
   if (!sh.pj && isToday.value) {
-    const end = sh.slot === 'wave_2' ? '19:30' : '16:30'
+    const end = sh.slot === 'wave_2' ? '19:30' : '17:00'
     if (wibNow().toISOString().slice(11, 16) < end) return null
   }
   const blanks = g.items.filter((s) => !statusOf(s.id) && !keptOf(s.id))

@@ -161,7 +161,7 @@
           <div v-if="!slotPickerOpen" class="slot-summary">
             <div class="slot-summary-main" :class="selectedSlotId === 'wave_2' ? 'is-malam' : 'is-sore'">
               <span class="slot-name">{{ selectedSlotId === 'wave_2' ? 'MALAM' : 'SORE' }}</span>
-              <span class="slot-time">{{ selectedSlotId === 'wave_2' ? '18.00 – 19.30' : '15.00 – 16.30' }}</span>
+              <span class="slot-time">{{ selectedSlotId === 'wave_2' ? '18.00 – 19.30' : '15.30 – 17.00' }}</span>
               <span v-if="getSavedSessionsForSlot(selectedSlotId).length > 0" class="slot-status-saved">
                 ✓ {{ getSavedSessionsForSlot(selectedSlotId).length }} Sesi ({{ getSavedSessionsNamesForSlot(selectedSlotId) }})
               </span>
@@ -180,7 +180,7 @@
             >
               <div class="slot-header">
                 <span class="slot-name">SORE</span>
-                <span class="slot-time">15.00 – 16.30</span>
+                <span class="slot-time">15.30 – 17.00</span>
               </div>
               <span v-if="slotNotOpen('wave_1')" class="slot-wave slot-closed">Dibuka pukul {{ SLOT_START['wave_1'].replace(':', '.') }}</span>
               <span v-else class="slot-wave">Gelombang 1</span>
@@ -644,7 +644,7 @@
                   Melanjutkan RPP • Pertemuan ke-{{ curriculum.meetingNumber }}
                 </span>
                 <span v-else class="badge badge-special">
-                  Kegiatan Khusus
+                  {{ curriculum?.isThursdaySpecial ? 'Agenda Khusus Kamis Malam • RPP Tetap' : 'Kegiatan Khusus' }}
                 </span>
               </div>
               <p v-if="curriculum?.material">Materi kurikulum tersedia untuk pertemuan ini. Anda dapat menggunakannya atau menulis materi sendiri.</p>
@@ -657,7 +657,7 @@
             <div class="rpp-suggestion-info">
               <span class="rpp-sparkle">✨</span>
               <div>
-                <span class="rpp-sug-title">Saran RPP Pertemuan ke-{{ curriculum.meetingNumber }}:</span>
+                <span class="rpp-sug-title">{{ curriculum?.advancesRpp ? `Saran RPP Pertemuan ke-${curriculum.meetingNumber}:` : 'Agenda Khusus (Tidak Menggeser RPP):' }}</span>
                 <strong class="rpp-sug-text">"{{ curriculum.material }}"</strong>
               </div>
             </div>
@@ -991,11 +991,11 @@ const blockingError = ref(null);
 
 const selectedSlotId = ref('wave_1');
 // A sesi of today opens at its start (the server refuses earlier: utils/session_window.js)
-const SLOT_START = { wave_1: '15:00', wave_2: '18:00' };
+const SLOT_START = { wave_1: '15:30', wave_2: '18:00' };
 const clockTick = ref(Date.now());
 let clockTimer = null;
 const wibClockNow = () => new Date(clockTick.value + 7 * 3600 * 1000).toISOString().slice(11, 16);
-const slotNotOpen = (slot) => targetDate.value === getTodayWibString() && wibClockNow() < (SLOT_START[slot] || '15:00');
+const slotNotOpen = (slot) => targetDate.value === getTodayWibString() && wibClockNow() < (SLOT_START[slot] || '15:30');
 const selectedLevelId = ref('');
 // The sesi is set for the teacher (admin schedule -> latest KBM -> time of day); the picker opens only on "Ganti".
 const slotPickerOpen = ref(false);

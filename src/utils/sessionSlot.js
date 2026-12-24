@@ -1,6 +1,6 @@
 /**
  * Utility for formatting session slot identifiers (wave_1, wave_2, slot_wave_1_sore, slot_wave_2_malam, etc.)
- * Wave 1 / Sore -> "Sesi Sore" (15:00 - 16:30)
+ * Wave 1 / Sore -> "Sesi Sore" (15:30 - 17:00)
  * Wave 2 / Malam -> "Sesi Malam" (18:00 - 19:30)
  */
 
@@ -35,7 +35,7 @@ export function resolveSessionSlotTime(slotId, sessionSlots = []) {
       return `${found.startTime} - ${found.endTime}`;
     }
   }
-  return isEveningSlot(slotId) ? "18:00 - 19:30" : "15:00 - 16:30";
+  return isEveningSlot(slotId) ? "18:00 - 19:30" : "15:30 - 17:00";
 }
 
 export function resolveSessionSlotFullName(slotId, sessionSlots = []) {

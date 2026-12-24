@@ -101,6 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
     const isAuthenticated = computed(() => !!user.value)
     const isAdmin = computed(() => user.value?.role === 'admin')
     const isGuru = computed(() => user.value?.role === 'guru')
+    const isOperatorYpay = computed(() => user.value?.role === 'operator_ypay')
     const isSantri = computed(() => user.value?.role === 'santri')
     const isWali = computed(() => user.value?.role === 'wali')
 
@@ -329,6 +330,7 @@ export const useAuthStore = defineStore('auth', () => {
         isAuthenticated,
         isAdmin,
         isGuru,
+        isOperatorYpay,
         isSantri,
         isWali,
         checkAuth,

@@ -489,7 +489,7 @@ const dateNumber = computed(() => today.getDate())
 const monthYear = computed(() => `${monthNames[today.getMonth()]} ${today.getFullYear()}`)
 
 const selectedStatus = ref(null)
-// "Hadir" opens when the teacher's sesi starts (Sore 15.00, Malam 18.00); izin / sakit any time
+// "Hadir" opens when the teacher's sesi starts (Sore 15.30, Malam 18.00); izin / sakit any time
 const hadirWindow = ref({ open: true, opensAt: null, reason: '' })
 const hadirClosed = computed(() => hadirWindow.value.open === false)
 let hadirTimer = null
