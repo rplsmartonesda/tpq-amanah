@@ -277,4 +277,10 @@ defineExpose({ itemEl: (i) => itemEls[i] })
     transition: none;
   }
 }
+
+@media print {
+  .mc-nav {
+    display: none !important;
+  }
+}
 </style>

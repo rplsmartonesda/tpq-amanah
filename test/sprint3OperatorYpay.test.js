@@ -102,9 +102,70 @@ test("YpayDashboardView utilities & component structure cover KPI cards, 3 tabs,
   assert.ok(has(view, "Estimasi SPP Kolektif"));
   assert.ok(has(view, "Sinkronisasi Santri TPQ"));
   assert.ok(has(view, "Rekap Kehadiran &amp; SPP Bulanan"));
-  assert.ok(has(view, "Unduh CSV (Excel)"));
+  assert.ok(has(view, "Unduh Excel (.xlsx)"));
   assert.ok(has(view, "Cetak / Print-Friendly"));
+  assert.ok(has(view, "ypay-print-letterhead"));
+  assert.ok(has(view, "ypay-print-signatures"));
   assert.ok(has(view, 'api.patch(`/ypay/santri/${santriModal.value.id}`, payload)'));
   assert.ok(has(view, 'api.post(`/ypay/roster/${linkModal.value.id}/link`'));
   assert.ok(has(view, 'api.post("/ypay/roster", payload)'));
+});
+
+test("buildYpayMonthlyWorkbook generates styled .xlsx with Rp format, Grand Total, signature block, and formula guard", async () => {
+  const ExcelJS = (await import("exceljs")).default;
+  const { buildYpayMonthlyWorkbook, ypayReportFilename } = await import("../src/utils/excelExports.js");
+
+  assert.equal(ypayReportFilename({ month: "2027-01" }), "Rekap-SPP-YPAY-2027-01.xlsx");
+
+  const wb = buildYpayMonthlyWorkbook(ExcelJS, {
+    report: {
+      month: "2027-01",
+      sppMonthlyRate: 20000,
+      totals: {
+        totalBinaanAktif: 2,
+        yatimCount: 1,
+        dhuafaCount: 1,
+        totalSppYayasan: 2,
+        grandTotalSpp: 40000,
+        attendance: { hadir: 15, izin: 2, sakit: 1, alfa: 0, total: 18 },
+      },
+      rows: [
+        {
+          nomorInduk: "411235151939-26-042",
+          name: "=SUM(1,2) Alifah",
+          classLabel: "Jilid 3",
+          binaanStatus: "yatim_ypay",
+          sppPayer: "yayasan",
+          dynamicDataStatus: "complete",
+          missingFields: [],
+          attendance: { hadir: 8, izin: 1, sakit: 0, alfa: 0, total: 9 },
+          sppAmount: 20000,
+        },
+        {
+          nomorInduk: "411235151939-26-049",
+          name: "Aiza",
+          classLabel: "Jilid 2",
+          binaanStatus: "dhuafa_ypay",
+          sppPayer: "yayasan",
+          dynamicDataStatus: "incomplete",
+          missingFields: ["phone", "ttl"],
+          attendance: { hadir: 7, izin: 1, sakit: 1, alfa: 0, total: 9 },
+          sppAmount: 20000,
+        },
+      ],
+    },
+    exportedAt: new Date("2027-01-31T08:00:00Z"),
+  });
+
+  const sheet = wb.worksheets[0];
+  assert.equal(sheet.name, "Rekap 2027-01");
+  // Formula injection neutralized on row 6 col 3
+  assert.equal(sheet.getCell(6, 3).value, "'=SUM(1,2) Alifah");
+  // Grand Total row right below data (row 8)
+  assert.match(String(sheet.getCell(8, 1).value), /GRAND TOTAL TAGIHAN KOLEKTIF YPAY/);
+  assert.equal(sheet.getCell(8, 13).value, 40000);
+  assert.equal(sheet.getCell(8, 13).numFmt, '"Rp"#,##0');
+  // Signature block present
+  assert.match(String(sheet.getCell(12, 2).value), /Bendahara YPAY/);
+  assert.match(String(sheet.getCell(12, 9).value), /Kepala TPQ/);
 });

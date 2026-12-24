@@ -1,18 +1,44 @@
 <template>
   <main class="pk-shell">
     <!-- ================================================================= -->
-    <!-- LOADING STATE                                                     -->
+    <!-- SKELETON LOADING STATE (FIRST VISIT / REFRESH)                    -->
     <!-- ================================================================= -->
-    <section v-if="bootLoading" class="pk-gate-wrap" aria-live="polite">
-      <div class="pk-gate-card">
-        <div class="pk-dual-logo">
-          <img src="/logo-sm.png" alt="Logo TPQ Amanah" width="52" height="52" />
-          <span aria-hidden="true">&times;</span>
-          <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="Logo YPAY Amanah Sejahtera" width="52" height="52" @error="ypayLogoError = true" />
-          <span v-else class="pk-logo-fallback">YPAY</span>
+    <section v-if="bootLoading" class="pk-wrap pk-skel-wrap" role="status" aria-busy="true" aria-label="Memuat Portal Proker 2027">
+      <div class="pk-header pk-skel-header" aria-hidden="true">
+        <div class="pk-header-top">
+          <div class="pk-brand-row">
+            <div class="pk-dual-logo is-compact">
+              <img src="/logo-sm.png" alt="" width="34" height="34" />
+              <span>&times;</span>
+              <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="" width="34" height="34" @error="ypayLogoError = true" />
+              <span v-else class="pk-logo-fallback is-sm">YPAY</span>
+            </div>
+            <span class="pk-bone pk-bone-light pk-bw-120 pk-bh-sm"></span>
+          </div>
+          <div class="pk-icon-bar">
+            <span class="pk-bone pk-bone-light pk-bh-btn pk-bw-72"></span>
+            <span class="pk-bone pk-bone-light pk-bh-btn pk-bw-72"></span>
+          </div>
         </div>
-        <p class="pk-muted">Memeriksa sesi akses Proker 2027…</p>
+        <div class="pk-skel-hero-lines">
+          <span class="pk-bone pk-bone-light pk-bh-lg pk-bw-65"></span>
+          <span class="pk-bone pk-bone-light pk-bh-sm pk-bw-45"></span>
+        </div>
       </div>
+
+      <div class="pk-baseline-strip pk-skel-strip" aria-hidden="true">
+        <div v-for="i in 4" :key="`pk-st-${i}`" class="pk-baseline-cell pk-skel-cell">
+          <span class="pk-bone pk-bh-xl pk-bw-40"></span>
+          <span class="pk-bone pk-bh-sm pk-bw-70"></span>
+          <span class="pk-bone pk-bh-xs pk-bw-85"></span>
+        </div>
+      </div>
+
+      <div class="pk-skel-tabs" aria-hidden="true">
+        <span v-for="i in 4" :key="`pk-tb-${i}`" class="pk-bone pk-bh-tab"></span>
+      </div>
+
+      <PageSkeleton variant="cards" :rows="4" label="Memuat konten Proker 2027" />
     </section>
 
     <!-- ================================================================= -->
@@ -504,7 +530,26 @@
                   <strong>{{ fb.senderName }}</strong>
                   <span class="pk-fb-role"> · {{ fb.senderRole }}</span>
                 </div>
-                <span class="pk-pill is-emerald">{{ feedbackCategoryLabel(fb.category) }}</span>
+                <div class="pk-fb-head-right">
+                  <span class="pk-pill is-emerald">{{ feedbackCategoryLabel(fb.category) }}</span>
+                  <button
+                    v-if="overview.viewer?.canDeleteFeedback || overview.viewer?.canReplyFeedback"
+                    type="button"
+                    class="pk-del-btn pk-no-print"
+                    :disabled="deletingId === fb.id"
+                    title="Hapus masukan"
+                    aria-label="Hapus masukan"
+                    @click="deleteFeedbackItem(fb)"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                    </svg>
+                  </button>
+                </div>
               </div>
               <p class="pk-fb-msg">{{ fb.message }}</p>
               <small v-if="fb.createdAt" class="pk-muted">{{ formatDateTime(fb.createdAt) }}</small>
@@ -541,7 +586,9 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "@/services/api";
+import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useAuthStore } from "@/stores/auth";
+import { useConfirm, useToast } from "@/composables/useToast";
 import { formatRupiah, homeRouteForRole } from "@/utils/ypayAccess";
 
 const GUEST_TOKEN_KEY = "tpq_proker_2027_token";
@@ -572,6 +619,8 @@ const TABS = [
 
 const router = useRouter();
 const authStore = useAuthStore();
+const { confirm } = useConfirm();
+const { success: showSuccess } = useToast();
 
 const bootLoading = ref(true);
 const unlocked = ref(false);
@@ -603,6 +652,7 @@ const feedbackNotice = ref("");
 
 const replyDrafts = reactive({});
 const replyingId = ref("");
+const deletingId = ref("");
 
 const viewerLabel = computed(() => {
   const role = overview.value?.viewer?.role;
@@ -788,6 +838,32 @@ async function submitReply(fb) {
     feedbackError.value = err.response?.data?.error || "Gagal menyimpan balasan admin.";
   } finally {
     replyingId.value = "";
+  }
+}
+
+async function deleteFeedbackItem(fb) {
+  if (deletingId.value) return;
+  const ok = await confirm(
+    `Masukan dari "${fb.senderName}" akan dihapus permanen dari daftar tanggapan Proker 2027.`,
+    {
+      title: "Hapus Masukan?",
+      type: "danger",
+      confirmText: "Ya, Hapus",
+      cancelText: "Batal",
+    },
+  );
+  if (!ok) return;
+  deletingId.value = fb.id;
+  feedbackError.value = "";
+  try {
+    await api.delete(`/proker-2027/feedback/${fb.id}`, authConfig());
+    feedbackList.value = feedbackList.value.filter((x) => x.id !== fb.id);
+    delete replyDrafts[fb.id];
+    showSuccess("Masukan berhasil dihapus");
+  } catch (err) {
+    feedbackError.value = err.response?.data?.error || "Gagal menghapus masukan.";
+  } finally {
+    deletingId.value = "";
   }
 }
 
@@ -2006,6 +2082,113 @@ onMounted(async () => {
   .pk-budget-total {
     width: 100%;
     text-align: left;
+  }
+}
+
+/* Skeleton Loader for Proker 2027 */
+.pk-fb-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pk-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 28, 28, 0.22);
+  background: #fef2f2;
+  color: #b91c1c;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pk-del-btn:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: rgba(185, 28, 28, 0.42);
+}
+
+.pk-del-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pk-skel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pk-skel-header {
+  gap: 18px;
+}
+
+.pk-skel-hero-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-skel-cell {
+  gap: 8px;
+  min-height: 76px;
+  justify-content: center;
+}
+
+.pk-skel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pk-bone {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 78, 59, 0.08) 25%,
+    rgba(6, 78, 59, 0.16) 50%,
+    rgba(6, 78, 59, 0.08) 75%
+  );
+  background-size: 200% 100%;
+  animation: pk-shimmer 1.35s ease-in-out infinite;
+}
+
+.pk-bone-light {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 25%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0.14) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.pk-bh-xs { height: 10px; }
+.pk-bh-sm { height: 13px; }
+.pk-bh-lg { height: 26px; border-radius: 10px; }
+.pk-bh-xl { height: 28px; border-radius: 10px; }
+.pk-bh-btn { height: 34px; border-radius: 10px; }
+.pk-bh-tab { height: 42px; border-radius: 12px; width: 100%; }
+.pk-bw-40 { width: 40%; }
+.pk-bw-45 { width: 45%; }
+.pk-bw-65 { width: 65%; }
+.pk-bw-70 { width: 70%; }
+.pk-bw-72 { width: 72px; }
+.pk-bw-85 { width: 85%; }
+.pk-bw-120 { width: 120px; }
+
+@keyframes pk-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-bone {
+    animation: none;
   }
 }
 

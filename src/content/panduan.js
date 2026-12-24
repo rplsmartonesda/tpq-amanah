@@ -1025,13 +1025,10 @@ const ADMIN = {
       title: 'Santri & Wali',
       items: [
         { label: 'Kelola Santri', to: '/dashboard/santri', desc: 'Tambah, ubah jilid/status, nonaktifkan santri; riwayat naik jilid.' },
-        { label: 'Sinergi YPAY', to: '/dashboard/ypay', desc: 'Sinkronisasi anak binaan YPAY (yatim & dhuafa), kelengkapan biodata, daftar belum terhubung, dan rekap SPP kolektif bulanan.' },
         { label: 'Pendaftaran', to: '/dashboard/pendaftaran', desc: 'Pendaftar online, jadwal, terima santri; "Daftarkan langsung" untuk yang datang ke TPQ.' },
         { label: 'Data Wali Santri', to: '/dashboard/wali-santri', desc: 'Verifikasi data ananda, kode tautan, tautkan nomor wali, wali tertaut.' },
         { label: 'Hubungi Wali', to: '/dashboard/hubungi-wali', desc: 'Nomor wali tertaut, chat atau telepon.' },
         { label: 'Saran & Kritik Wali', to: '/dashboard/masukan-wali', desc: 'Masukan dari wali dan tanggapannya.' },
-        { label: 'Kegiatan', to: '/dashboard/kegiatan', desc: 'Munaqosyah dan kegiatan lain: peserta, biaya, persyaratan, info ke wali.' },
-        { label: 'Munaqosyah', to: '/dashboard/munaqosyah', desc: 'Ujian munaqosyah: tahapan, nomor peserta, nilai setelah tes.' },
       ],
     },
     {
@@ -1042,6 +1039,20 @@ const ADMIN = {
         { label: 'Monitor KBM', to: '/dashboard/kbm-monitor', desc: 'Kelengkapan KBM setiap guru.' },
         { label: 'Rekap Absensi Guru', to: '/dashboard/admin-attendance', desc: 'Absensi guru per bulan, unduh PDF/Excel.' },
         { label: 'Rapor', to: '/dashboard/rapor', desc: 'Periode rapor, Kepala TPQ, terbitkan per jilid, kenaikan jilid.' },
+      ],
+    },
+    {
+      title: 'Kegiatan & Ujian',
+      items: [
+        { label: 'Kegiatan', to: '/dashboard/kegiatan', desc: 'Munaqosyah dan kegiatan lain: peserta, biaya, persyaratan, info ke wali.' },
+        { label: 'Munaqosyah', to: '/dashboard/munaqosyah', desc: 'Ujian munaqosyah: tahapan, nomor peserta, nilai setelah tes.' },
+      ],
+    },
+    {
+      title: 'Yayasan & Proker',
+      items: [
+        { label: 'Sinergi YPAY', to: '/dashboard/ypay', desc: 'Sinkronisasi anak binaan YPAY (yatim & dhuafa), kelengkapan biodata, daftar belum terhubung, dan rekap SPP kolektif bulanan.' },
+        { label: 'Proker 2027', to: '/proker-2027', desc: 'Portal Program Kerja TPQ Amanah 2027: progres tindak lanjut pengurus YPAY & ruang tanggapan.' },
       ],
     },
     {

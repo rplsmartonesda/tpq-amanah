@@ -299,14 +299,10 @@ const ADMIN_GROUPS = [
     title: 'Santri & Wali',
     items: [
       { to: '/dashboard/santri', label: 'Kelola Santri', icon: ICON.santri },
-      { to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
-      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
       { to: '/dashboard/pendaftaran', label: 'Pendaftaran', icon: ICON.daftar, badge: 'pendaftaran' },
       { to: '/dashboard/wali-santri', label: 'Data Wali Santri', icon: ICON.wali, badge: 'wali' },
       { to: '/dashboard/hubungi-wali', label: 'Hubungi Wali', icon: ICON.phone },
       { to: '/dashboard/masukan-wali', label: 'Saran & Kritik Wali', icon: ICON.chat, badge: 'masukan' },
-      { to: '/dashboard/kegiatan', label: 'Kegiatan', icon: ICON.star },
-      { to: '/dashboard/munaqosyah', label: 'Munaqosyah', icon: ICON.grad },
     ],
   },
   {
@@ -318,6 +314,22 @@ const ADMIN_GROUPS = [
       { to: '/dashboard/kbm-monitor', label: 'Monitor KBM', icon: ICON.monitor },
       { to: '/dashboard/admin-attendance', label: 'Rekap Absensi Guru', icon: ICON.rekap },
       { to: '/dashboard/rapor', label: 'Rapor', icon: ICON.doc },
+    ],
+  },
+  {
+    key: 'agenda',
+    title: 'Kegiatan & Ujian',
+    items: [
+      { to: '/dashboard/kegiatan', label: 'Kegiatan', icon: ICON.star },
+      { to: '/dashboard/munaqosyah', label: 'Munaqosyah', icon: ICON.grad },
+    ],
+  },
+  {
+    key: 'ypay',
+    title: 'Yayasan & Proker',
+    items: [
+      { to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
+      { to: '/proker-2027', label: 'Proker 2027', icon: ICON.doc },
     ],
   },
   {
@@ -1369,6 +1381,36 @@ onMounted(() => {
 .loading-fade-enter-from,
 .loading-fade-leave-to {
   opacity: 0;
+}
+
+@media print {
+  .sidebar,
+  .sidebar-tooltip,
+  :deep(.mc-bar),
+  :deep(.mc-overlay),
+  :deep(.mc-nav),
+  :deep(.bn-wrap) {
+    display: none !important;
+  }
+
+  .dashboard-layout {
+    display: block !important;
+    background: #ffffff !important;
+    min-height: auto !important;
+  }
+
+  .dashboard-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .dashboard-content {
+    padding: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
 }
 
 /* Standard Dashboard Page Header (Admin & Guru) */
