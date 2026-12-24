@@ -1867,10 +1867,11 @@
                   class="object-contain w-16 h-16"
                 />
                 <span
-                  class="text-lg font-extrabold text-amber-600 select-none"
+                  class="relative inline-flex items-center justify-center w-px h-10 bg-gradient-to-b from-transparent via-amber-700/40 to-transparent select-none"
                   aria-hidden="true"
-                  >&times;</span
                 >
+                  <span class="w-1.5 h-1.5 rotate-45 rounded-[1px] bg-amber-600 ring-2 ring-white"></span>
+                </span>
                 <img
                   v-if="!ypayLogoError"
                   src="/logo-ypay.png"

@@ -1,5 +1,5 @@
 <template>
-  <main class="pk-shell">
+  <main :class="!bootLoading && !unlocked ? 'pk-shell is-gate lp lp-emerald lp-on-dark' : 'pk-shell'">
     <!-- ================================================================= -->
     <!-- SKELETON LOADING STATE (FIRST VISIT / REFRESH)                    -->
     <!-- ================================================================= -->
@@ -9,7 +9,7 @@
           <div class="pk-brand-row">
             <div class="pk-dual-logo is-compact">
               <img src="/logo-sm.png" alt="" width="34" height="34" />
-              <span>&times;</span>
+              <span class="pk-crest-divider is-sm" aria-hidden="true"></span>
               <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="" width="34" height="34" @error="ypayLogoError = true" />
               <span v-else class="pk-logo-fallback is-sm">YPAY</span>
             </div>
@@ -45,45 +45,105 @@
     <!-- PRIVATE PIN GATE (UNAUTHENTICATED VISITORS / PENGURUS YPAY)       -->
     <!-- ================================================================= -->
     <section v-else-if="!unlocked" class="pk-gate-wrap" aria-labelledby="pk-gate-title">
-      <div class="pk-gate-card">
-        <div class="pk-dual-logo">
-          <img src="/logo-sm.png" alt="Logo TPQ Amanah" width="56" height="56" />
-          <span aria-hidden="true">&times;</span>
-          <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="Logo YPAY Amanah Sejahtera" width="56" height="56" @error="ypayLogoError = true" />
-          <span v-else class="pk-logo-fallback">YPAY</span>
+      <div class="pk-gate-card pk-gate-rise">
+        <!-- Mihrab dome carrying the TPQ x YPAY dual crest -->
+        <div class="pk-gate-dome">
+          <div class="pk-gate-crest">
+            <img src="/logo-sm.png" alt="Logo TPQ Amanah" width="58" height="58" class="pk-crest-logo" />
+            <span class="pk-crest-divider" aria-hidden="true"></span>
+            <img
+              v-if="!ypayLogoError"
+              src="/logo-ypay.png"
+              alt="Logo YPAY Amanah Sejahtera"
+              width="58"
+              height="58"
+              class="pk-crest-logo"
+              @error="ypayLogoError = true"
+            />
+            <span v-else class="pk-logo-fallback">YPAY</span>
+          </div>
+
+          <span class="pk-lock-pill">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            Akses Privat Pengurus
+          </span>
+
+          <h1 id="pk-gate-title" class="pk-gate-title">Portal Proker TPQ Amanah 2027</h1>
+          <p class="pk-gate-sub">
+            Program Kerja &amp; Rencana Pengembangan 2027 khusus Pengurus YPAY Amanah Sejahtera dan Dewan Asatidz TPQ Amanah.
+          </p>
         </div>
 
-        <span class="pk-lock-pill">Akses Privat Pengurus</span>
-        <h1 id="pk-gate-title" class="pk-gate-title">Portal Proker TPQ Amanah 2027</h1>
-        <p class="pk-gate-sub">
-          Dokumen Program Kerja &amp; Rencana Pengembangan Tahun 2027 khusus Pengurus YPAY Amanah Sejahtera dan Dewan Asatidz TPQ Amanah.
-        </p>
+        <div class="pk-gate-body">
+          <OrnamentRule class="pk-gate-ornament" />
 
-        <form class="pk-pin-form" @submit.prevent="submitPin">
-          <label for="proker-pin" class="pk-label">PIN Akses Pengurus YPAY</label>
-          <input
-            id="proker-pin"
-            v-model="pinInput"
-            type="password"
-            inputmode="numeric"
-            autocomplete="off"
-            class="pk-input"
-            placeholder="Masukkan PIN akses pengurus"
-            required
-          />
-          <p v-if="gateError" class="pk-error" role="alert">{{ gateError }}</p>
-          <button type="submit" class="pk-btn pk-btn-primary pk-btn-full" :disabled="unlocking || !pinInput.trim()">
-            {{ unlocking ? "Memverifikasi PIN…" : "Buka Portal Proker 2027" }}
-          </button>
-        </form>
+          <form class="pk-pin-form" @submit.prevent="submitPin">
+            <label for="proker-pin" class="pk-gate-label">PIN Akses Pengurus YPAY</label>
+            <div class="pk-pin-field">
+              <svg class="pk-pin-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="7.5" cy="15.5" r="4.5" />
+                <path d="m21 2-9.6 9.6" />
+                <path d="m15.5 7.5 3 3L22 7l-3-3" />
+              </svg>
+              <input
+                id="proker-pin"
+                v-model="pinInput"
+                :type="showPin ? 'text' : 'password'"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                class="pk-gate-input"
+                placeholder="Masukkan PIN akses pengurus"
+                required
+              />
+              <button
+                type="button"
+                class="pk-pin-eye"
+                :aria-label="showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'"
+                :aria-pressed="showPin"
+                @click="showPin = !showPin"
+              >
+                <svg v-if="!showPin" width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <svg v-else width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              </button>
+            </div>
 
-        <div class="pk-gate-divider"><span>atau</span></div>
+            <p v-if="gateError" class="pk-gate-error" role="alert">{{ gateError }}</p>
 
-        <div class="pk-gate-links">
-          <router-link to="/login?redirect=/proker-2027" class="pk-btn pk-btn-outline pk-btn-full">
-            Masuk dengan Akun Dashboard
-          </router-link>
-          <router-link to="/" class="pk-back-link">&larr; Kembali ke Beranda TPQ Amanah</router-link>
+            <button type="submit" class="lp-btn-gold pk-gold-btn" :disabled="unlocking">
+              <span v-if="unlocking" class="pk-btn-spin">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Memverifikasi PIN…
+              </span>
+              <span v-else>Buka Portal Proker 2027</span>
+            </button>
+          </form>
+
+          <div class="pk-gate-divider"><span>atau</span></div>
+
+          <div class="pk-gate-links">
+            <router-link to="/login?redirect=/proker-2027" class="pk-gate-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>Masuk dengan Akun Dashboard</span>
+            </router-link>
+            <router-link to="/" class="pk-back-link">&larr; Kembali ke Beranda TPQ Amanah</router-link>
+          </div>
         </div>
       </div>
     </section>
@@ -98,7 +158,7 @@
           <div class="pk-brand-row">
             <div class="pk-dual-logo is-compact">
               <img src="/logo-sm.png" alt="Logo TPQ Amanah" width="34" height="34" />
-              <span aria-hidden="true">&times;</span>
+              <span class="pk-crest-divider is-sm" aria-hidden="true"></span>
               <img v-if="!ypayLogoError" src="/logo-ypay.png" alt="Logo YPAY Amanah Sejahtera" width="34" height="34" @error="ypayLogoError = true" />
               <span v-else class="pk-logo-fallback is-sm">YPAY</span>
             </div>
@@ -586,6 +646,8 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import api from "@/services/api";
+import "@/styles/landing.css";
+import OrnamentRule from "@/components/landing/OrnamentRule.vue";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import { useAuthStore } from "@/stores/auth";
 import { useConfirm, useToast } from "@/composables/useToast";
@@ -629,6 +691,7 @@ const isPrinting = ref(false);
 const ypayLogoError = ref(false);
 
 const pinInput = ref("");
+const showPin = ref(false);
 const unlocking = ref(false);
 const gateError = ref("");
 
@@ -933,11 +996,21 @@ onMounted(async () => {
 
 <style scoped>
 .pk-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   background: #f8f6ef;
   color: #163026;
   padding: 20px 16px 64px;
   font-variant-numeric: tabular-nums;
+}
+
+.pk-shell.is-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  background-color: var(--lp-forest, #042f22);
+  position: relative;
+  isolation: isolate;
 }
 
 .pk-wrap {
@@ -945,26 +1018,123 @@ onMounted(async () => {
   margin: 0 auto;
 }
 
-/* Gate */
+/* Gate: Mihrab-arched ivory card on TPQ Amanah's signature deep emerald canvas */
 .pk-gate-wrap {
-  min-height: calc(100vh - 80px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 100%;
+  max-width: 27.5rem;
+  margin: 0 auto;
 }
 
 .pk-gate-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   width: 100%;
-  max-width: 420px;
-  background: #ffffff;
-  border: 1px solid rgba(6, 78, 59, 0.14);
-  border-radius: 24px;
-  padding: 32px 26px;
-  text-align: center;
+  border-radius: 12.5rem 12.5rem 1.75rem 1.75rem;
+  border: 1px solid rgba(252, 211, 77, 0.52);
+  background: var(--lp-ivory, #fdfbf4);
+  color: var(--lp-ink, #0b2e23);
+  box-shadow:
+    0 40px 70px -30px rgba(0, 0, 0, 0.65),
+    0 0 0 6px rgba(252, 211, 77, 0.07);
+}
+
+.pk-gate-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--lp-khatam-brown);
+  background-size: 64px 64px;
+  background-position: center top;
+  opacity: 0.065;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 58%);
+  mask-image: linear-gradient(180deg, #000, transparent 58%);
+}
+
+.pk-gate-card::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 12rem 12rem 1.4rem 1.4rem;
+  border: 1px solid rgba(180, 83, 9, 0.16);
+  pointer-events: none;
+}
+
+.pk-gate-rise {
+  animation: pk-gate-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pk-gate-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pk-gate-dome {
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 18px 44px -24px rgba(3, 41, 29, 0.25);
+  padding: 3.1rem 1.75rem 0;
+  text-align: center;
+}
+
+.pk-gate-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.pk-crest-logo {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(4, 47, 34, 0.14));
+}
+
+.pk-crest-divider {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1px;
+  height: 40px;
+  background: linear-gradient(180deg, transparent, rgba(180, 83, 9, 0.45), transparent);
+}
+
+.pk-crest-divider::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #d97706;
+  border-radius: 1px;
+  box-shadow: 0 0 0 3px var(--lp-ivory, #fdfbf4);
+}
+
+.pk-crest-divider.is-sm {
+  height: 24px;
+}
+
+.pk-crest-divider.is-sm::after {
+  width: 4.5px;
+  height: 4.5px;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.pk-gate-body {
+  padding: 0 2rem 2.15rem;
+}
+
+.pk-gate-ornament {
+  margin: 1.15rem 0 1.35rem;
 }
 
 .pk-dual-logo {
@@ -1000,8 +1170,8 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: 58px;
+  height: 58px;
   border-radius: 999px;
   background: #064e3b;
   color: #fde68a;
@@ -1016,28 +1186,35 @@ onMounted(async () => {
 }
 
 .pk-lock-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #fef3c7;
+  background: rgba(254, 243, 199, 0.9);
+  border: 1px solid rgba(180, 83, 9, 0.22);
   color: #92400e;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  letter-spacing: 0.02em;
   margin-bottom: 10px;
 }
 
 .pk-gate-title {
-  font-size: 1.4rem;
+  font-size: 1.42rem;
   font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   margin: 0 0 8px;
-  color: #053827;
+  color: var(--lp-ink, #053827);
 }
 
 .pk-gate-sub {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   line-height: 1.55;
-  color: #4b6358;
-  margin: 0 0 22px;
+  color: var(--lp-body, #4b6358);
+  margin: 0;
+  max-width: 34ch;
 }
 
 .pk-pin-form {
@@ -1048,9 +1225,121 @@ onMounted(async () => {
   gap: 10px;
 }
 
+.pk-gate-label {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--lp-ink, #0b2e23);
+  margin-bottom: -2px;
+}
+
+.pk-pin-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pk-pin-ico {
+  position: absolute;
+  left: 0.9rem;
+  color: #8a968f;
+  pointer-events: none;
+}
+
+.pk-gate-input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 3rem 0 2.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(180, 83, 9, 0.32);
+  background: #ffffff;
+  color: var(--lp-ink, #0b2e23);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pk-gate-input::placeholder {
+  color: #8a968f;
+}
+
+.pk-gate-input:hover {
+  border-color: rgba(180, 83, 9, 0.55);
+}
+
+.pk-gate-input:focus {
+  border-color: #047857;
+  box-shadow: 0 0 0 4px rgba(4, 120, 87, 0.16);
+}
+
+.pk-pin-eye {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.65rem;
+  height: 2.65rem;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  border-radius: 0.6rem;
+  color: #7a8680;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.pk-pin-eye:hover {
+  color: var(--lp-ink, #0b2e23);
+}
+
+.pk-gate-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 0.7rem;
+  background: #fef2f2;
+  border: 1px solid rgba(185, 28, 28, 0.24);
+  color: #b91c1c;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.pk-gold-btn {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 4px;
+  border-radius: 0.85rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pk-gold-btn:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.pk-btn-spin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pk-btn-spin svg {
+  animation: pk-rot 0.8s linear infinite;
+}
+
+@keyframes pk-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .pk-gate-divider {
   width: 100%;
-  margin: 18px 0;
+  margin: 18px 0 16px;
   position: relative;
   text-align: center;
   font-size: 0.78rem;
@@ -1064,20 +1353,45 @@ onMounted(async () => {
   right: 0;
   top: 50%;
   height: 1px;
-  background: rgba(6, 78, 59, 0.14);
+  background: rgba(180, 83, 9, 0.18);
 }
 
 .pk-gate-divider span {
   position: relative;
-  background: #ffffff;
-  padding: 0 10px;
+  background: var(--lp-ivory, #fdfbf4);
+  padding: 0 12px;
 }
 
 .pk-gate-links {
   width: 100%;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 12px;
+}
+
+.pk-gate-secondary {
+  width: 100%;
+  min-height: 2.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(6, 95, 70, 0.24);
+  background: rgba(255, 255, 255, 0.82);
+  color: #065f46;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.pk-gate-secondary:hover {
+  background: #ffffff;
+  border-color: rgba(6, 95, 70, 0.45);
+  transform: translateY(-1px);
 }
 
 .pk-back-link {
@@ -1085,6 +1399,50 @@ onMounted(async () => {
   font-weight: 600;
   color: #065f46;
   text-decoration: none;
+  opacity: 0.88;
+  transition: opacity 0.15s ease;
+}
+
+.pk-back-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .pk-shell.is-gate {
+    padding: 18px 12px;
+  }
+
+  .pk-gate-card {
+    border-radius: 8.5rem 8.5rem 1.5rem 1.5rem;
+  }
+
+  .pk-gate-card::after {
+    border-radius: 8rem 8rem 1.2rem 1.2rem;
+  }
+
+  .pk-gate-dome {
+    padding: 2.5rem 1.25rem 0;
+  }
+
+  .pk-gate-body {
+    padding: 0 1.25rem 1.75rem;
+  }
+
+  .pk-crest-logo {
+    width: 50px;
+    height: 50px;
+  }
+
+  .pk-gate-title {
+    font-size: 1.28rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-gate-rise {
+    animation: none;
+  }
 }
 
 /* Header */
