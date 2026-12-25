@@ -464,73 +464,69 @@
       <PageSkeleton v-if="loadingReport" variant="list" :rows="6" label="Memuat rekap bulanan YPAY" />
 
       <template v-else-if="monthlyReport">
-        <!-- Desktop + Print full official table -->
-        <div class="ypay-table-wrap ypay-desktop-table ypay-print-show">
+        <!-- Desktop + Print compact zero-scroll official table -->
+        <div class="ypay-table-wrap ypay-report-table-wrap ypay-desktop-table ypay-print-show">
           <table class="ypay-table ypay-report-table">
             <thead>
               <tr>
-                <th class="is-center">No</th>
-                <th class="ypay-print-hide-col">No. Induk</th>
-                <th>Nama Santri</th>
-                <th class="is-center">Jilid</th>
-                <th class="is-center">Kategori</th>
-                <th class="is-center ypay-print-hide-col">Biodata</th>
-                <th class="is-num">H</th>
-                <th class="is-num">I</th>
-                <th class="is-num">S</th>
-                <th class="is-num">A</th>
-                <th class="is-num">Total</th>
-                <th class="is-num">SPP Bulanan</th>
+                <th class="is-center ypay-rcol-no">No</th>
+                <th>Santri</th>
+                <th class="ypay-rcol-cat">Kategori</th>
+                <th class="is-num ypay-rcol-att" title="Hadir">H</th>
+                <th class="is-num ypay-rcol-att" title="Izin">I</th>
+                <th class="is-num ypay-rcol-att" title="Sakit">S</th>
+                <th class="is-num ypay-rcol-att" title="Alfa">A</th>
+                <th class="is-num ypay-rcol-tot" title="Total Pertemuan">Tot</th>
+                <th class="is-num ypay-rcol-spp">SPP / Bln</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!monthlyReport.rows.length">
-                <td colspan="12" class="ypay-empty-cell">
+                <td colspan="9" class="ypay-empty-cell">
                   Belum ada santri aktif berstatus binaan YPAY untuk periode {{ reportMonthLabel }}.
                 </td>
               </tr>
               <tr v-for="(r, idx) in monthlyReport.rows" :key="r.id">
-                <td class="is-center">{{ idx + 1 }}</td>
-                <td class="ypay-print-hide-col"><span class="ypay-mono">{{ r.nomorInduk }}</span></td>
+                <td class="is-center ypay-rcol-no">{{ idx + 1 }}</td>
                 <td>
-                  <strong>{{ r.name }}</strong>
-                  <span class="ypay-print-sub-ni">{{ r.nomorInduk }}</span>
+                  <div class="ypay-cell-main">
+                    <strong>{{ r.name }}</strong>
+                    <span class="ypay-sub ypay-report-sub">
+                      <span class="ypay-jilid-pill">{{ r.classLabel }}</span>
+                      <span class="ypay-mono">{{ r.nomorInduk }}</span>
+                    </span>
+                  </div>
                 </td>
-                <td class="is-center">{{ r.classLabel }}</td>
-                <td class="is-center">
-                  <span class="ypay-badge" :class="`is-${r.binaanStatus}`">{{ binaanLabel(r.binaanStatus) }}</span>
+                <td class="ypay-rcol-cat">
+                  <div class="ypay-report-cat">
+                    <span class="ypay-badge" :class="`is-${r.binaanStatus}`">{{ binaanLabel(r.binaanStatus) }}</span>
+                    <span
+                      class="ypay-bio-mini ypay-no-print"
+                      :class="r.dynamicDataStatus === 'complete' ? 'is-ok' : 'is-warn'"
+                    >
+                      {{ r.dynamicDataStatus === "complete" ? "✓ Biodata lengkap" : "⚠ Biodata kurang" }}
+                    </span>
+                  </div>
                 </td>
-                <td class="is-center ypay-print-hide-col">
-                  <span class="ypay-badge" :class="r.dynamicDataStatus === 'complete' ? 'is-ok' : 'is-warn'">
-                    {{ r.dynamicDataStatus === "complete" ? "Lengkap" : "Belum Lengkap" }}
-                  </span>
+                <td class="is-num ypay-rcol-att">{{ r.attendance.hadir }}</td>
+                <td class="is-num ypay-rcol-att">{{ r.attendance.izin }}</td>
+                <td class="is-num ypay-rcol-att">{{ r.attendance.sakit }}</td>
+                <td class="is-num ypay-rcol-att" :class="{ 'is-alfa-warn': r.attendance.alfa > 0 }">{{ r.attendance.alfa }}</td>
+                <td class="is-num ypay-rcol-tot"><strong>{{ r.attendance.total }}</strong></td>
+                <td class="is-num ypay-rcol-spp">
+                  <span class="ypay-spp-pill">{{ formatRupiah(r.sppAmount) }}</span>
                 </td>
-                <td class="is-num">{{ r.attendance.hadir }}</td>
-                <td class="is-num">{{ r.attendance.izin }}</td>
-                <td class="is-num">{{ r.attendance.sakit }}</td>
-                <td class="is-num">{{ r.attendance.alfa }}</td>
-                <td class="is-num">{{ r.attendance.total }}</td>
-                <td class="is-num"><strong>{{ formatRupiah(r.sppAmount) }}</strong></td>
               </tr>
             </tbody>
             <tfoot>
-              <tr class="ypay-grand-row ypay-no-print">
-                <td colspan="6"><strong>GRAND TOTAL TAGIHAN KOLEKTIF YPAY ({{ reportMonthLabel.toUpperCase() }})</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.hadir }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.izin }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.sakit }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.alfa }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.total }}</strong></td>
-                <td class="is-num"><strong>{{ formatRupiah(monthlyReport.totals.grandTotalSpp) }}</strong></td>
-              </tr>
-              <tr class="ypay-grand-row ypay-print-only-row">
-                <td colspan="4"><strong>GRAND TOTAL TAGIHAN KOLEKTIF YPAY ({{ reportMonthLabel.toUpperCase() }})</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.hadir }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.izin }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.sakit }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.alfa }}</strong></td>
-                <td class="is-num"><strong>{{ monthlyReport.totals.attendance.total }}</strong></td>
-                <td class="is-num"><strong>{{ formatRupiah(monthlyReport.totals.grandTotalSpp) }}</strong></td>
+              <tr class="ypay-grand-row">
+                <td colspan="3"><strong>GRAND TOTAL TAGIHAN KOLEKTIF YPAY ({{ reportMonthLabel.toUpperCase() }})</strong></td>
+                <td class="is-num ypay-rcol-att"><strong>{{ monthlyReport.totals.attendance.hadir }}</strong></td>
+                <td class="is-num ypay-rcol-att"><strong>{{ monthlyReport.totals.attendance.izin }}</strong></td>
+                <td class="is-num ypay-rcol-att"><strong>{{ monthlyReport.totals.attendance.sakit }}</strong></td>
+                <td class="is-num ypay-rcol-att"><strong>{{ monthlyReport.totals.attendance.alfa }}</strong></td>
+                <td class="is-num ypay-rcol-tot"><strong>{{ monthlyReport.totals.attendance.total }}</strong></td>
+                <td class="is-num ypay-rcol-spp"><strong class="ypay-grand-spp">{{ formatRupiah(monthlyReport.totals.grandTotalSpp) }}</strong></td>
               </tr>
             </tfoot>
           </table>
@@ -547,7 +543,10 @@
                 <strong>{{ idx + 1 }}. {{ r.name }}</strong>
                 <span class="ypay-sub">{{ r.classLabel }} · {{ r.nomorInduk }}</span>
               </div>
-              <strong class="ypay-mcard-spp">{{ formatRupiah(r.sppAmount) }}</strong>
+              <div class="ypay-mcard-spp-box">
+                <span class="ypay-mcard-spp-lbl">SPP / bln</span>
+                <strong class="ypay-mcard-spp">{{ formatRupiah(r.sppAmount) }}</strong>
+              </div>
             </div>
             <div class="ypay-badges">
               <span class="ypay-badge" :class="`is-${r.binaanStatus}`">{{ binaanLabel(r.binaanStatus) }}</span>
@@ -3206,7 +3205,133 @@ onActivated(() => {
 .ypay-grand-row td {
   background: #f0fdf4;
   border-top: 2px solid #065f46;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+}
+
+/* Zero-scroll compact Report Table */
+.ypay-report-table-wrap {
+  overflow-x: visible;
+}
+
+.ypay-report-table th,
+.ypay-report-table td {
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+
+.ypay-rcol-no {
+  width: 38px;
+}
+
+.ypay-rcol-cat {
+  width: 132px;
+}
+
+.ypay-rcol-att {
+  width: 40px;
+  padding-left: 5px !important;
+  padding-right: 5px !important;
+}
+
+.ypay-rcol-tot {
+  width: 48px;
+  padding-left: 6px !important;
+  padding-right: 8px !important;
+}
+
+.ypay-rcol-spp {
+  width: 112px;
+}
+
+.ypay-report-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.ypay-report-cat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.ypay-bio-mini {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.ypay-bio-mini.is-ok {
+  color: #15803d;
+}
+
+.ypay-bio-mini.is-warn {
+  color: #b45309;
+}
+
+.is-alfa-warn {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.ypay-spp-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid rgba(6, 95, 70, 0.22);
+  color: #065f46;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ypay-grand-spp {
+  color: #064e3b;
+  font-size: 0.96rem;
+}
+
+.ypay-mcard-spp-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid rgba(6, 95, 70, 0.2);
+  flex-shrink: 0;
+}
+
+.ypay-mcard-spp-lbl {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #047857;
+}
+
+@media (max-width: 960px) {
+  .ypay-report-table th,
+  .ypay-report-table td {
+    padding: 8px 6px;
+    font-size: 0.82rem;
+  }
+
+  .ypay-rcol-cat {
+    width: 112px;
+  }
+
+  .ypay-rcol-spp {
+    width: 96px;
+  }
+
+  .ypay-spp-pill {
+    padding: 3px 8px;
+    font-size: 0.78rem;
+  }
 }
 
 /* Forms in modals */
@@ -3618,6 +3743,27 @@ onActivated(() => {
     font-size: 7pt;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .ypay-spp-pill {
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    color: #000000 !important;
+    font-size: 8.2pt !important;
+    font-weight: 800;
+  }
+
+  .ypay-report-sub {
+    font-size: 7pt !important;
+    color: #334155 !important;
+    gap: 4px;
+  }
+
+  .ypay-jilid-pill {
+    padding: 0 4px !important;
+    font-size: 7pt !important;
+    border: 1px solid #cbd5e1;
   }
 
   .ypay-grand-row td {
