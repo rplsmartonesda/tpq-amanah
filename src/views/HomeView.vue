@@ -2602,7 +2602,7 @@ const FALLBACK_TEACHERS = [
     roleBase: "Pengajar At-Tartil",
     position: "Pengajar At-Tartil · TPQ Amanah",
     bio: "Mendampingi santri melatih kefasihan makhraj, kelancaran bacaan harian, dan pembiasaan adab mengaji dengan penuh kasih sayang.",
-    photoURL: null,
+    photoURL: "/guru/bilqis.webp",
     badge: "Pengajar TPQ Amanah",
     hasSyahadah: false,
   },
@@ -2613,7 +2613,7 @@ const FALLBACK_TEACHERS = [
     roleBase: "Pengajar At-Tartil & Pembinaan Ibadah",
     position: "Pengajar At-Tartil & Pembinaan Ibadah · TPQ Amanah",
     bio: "Membimbing tahsin bacaan Al-Qur'an, pendalaman tajwid, serta penguatan adab dan pembiasaan ibadah santri.",
-    photoURL: null,
+    photoURL: "/guru/amin.webp",
     badge: "Pengajar TPQ Amanah",
     hasSyahadah: false,
   },
@@ -2638,6 +2638,13 @@ const fetchTeachers = async () => {
       );
     };
 
+    const normalizeGuruPhoto = (url) => {
+      const s = String(url || "").trim();
+      if (!s) return null;
+      const m = s.match(/^https?:\/\/(?:www\.)?tpqamanahsawotratap\.com(\/guru\/.+)$/i);
+      return m ? m[1] : s;
+    };
+
     const dynamicTeachers = data.map((live, idx) => {
       const curated = findCurated(live);
       const classIds = Array.isArray(live.classIds) ? live.classIds : [];
@@ -2660,7 +2667,7 @@ const fetchTeachers = async () => {
         name: live.name || curated?.name || "Pengajar TPQ",
         position,
         bio,
-        photoURL: live.photoURL || curated?.photoURL || null,
+        photoURL: normalizeGuruPhoto(live.photoURL) || curated?.photoURL || null,
         badge: liveBadge || curated?.badge || "Pengajar TPQ Amanah",
         hasSyahadah: Boolean(live.hasSyahadah || curated?.hasSyahadah),
         _sortIndex: curated ? FALLBACK_TEACHERS.indexOf(curated) : FALLBACK_TEACHERS.length + idx,
