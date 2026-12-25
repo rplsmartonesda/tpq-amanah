@@ -104,7 +104,7 @@
 
       <label class="pg-search">
         <LineIcon name="search" :size="19" />
-        <input v-model.trim="query" type="search" :placeholder="role === 'wali' ? 'Cari: paraf, rapor, izin' : 'Cari: PJ, drill, rapor'" aria-label="Cari di panduan" enterkeyhint="search" data-draft="off" />
+        <input v-model.trim="query" type="search" :placeholder="role === 'wali' ? 'Cari: paraf, rapor, izin' : role === 'operator_ypay' ? 'Cari: binaan, WA, SPP, pengajuan' : 'Cari: PJ, drill, rapor'" aria-label="Cari di panduan" enterkeyhint="search" data-draft="off" />
       </label>
 
       <template v-if="query">
@@ -373,6 +373,8 @@ h1 + .pg-lead { margin-top: -12px; }
 .pg-flow li:last-child { padding-bottom: 0; }
 .pg-flow li.is-wali { --tone: var(--gold); }
 .pg-flow li.is-admin { --tone: #1e4f8a; }
+.pg-flow li.is-operator { --tone: var(--emerald); }
+.pg-flow li.is-sistem { --tone: #6d28d9; }
 .pg-flow li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: #dcd5c5; }
 .pg-flow-no { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tone); color: #fff; font-size: 0.82rem; font-weight: 800; }
 .pg-flow-body { min-width: 0; display: grid; align-content: center; min-height: 28px; line-height: 1.45; color: var(--body); }

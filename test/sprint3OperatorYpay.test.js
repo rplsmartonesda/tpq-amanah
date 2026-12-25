@@ -30,6 +30,10 @@ test("RBAC route guard: operator_ypay is strictly isolated to /dashboard/ypay", 
     evaluateDashboardAccess(op, { path: "/dashboard/ypay", meta: { role: ["admin", "operator_ypay"] } }),
     { allowed: true },
   );
+  assert.deepEqual(
+    evaluateDashboardAccess(op, { path: "/dashboard/panduan", meta: {} }),
+    { allowed: true },
+  );
 
   const blockedRoutes = [
     { path: "/dashboard", meta: {} },
@@ -57,13 +61,15 @@ test("RBAC route guard: guru is blocked from /dashboard/ypay; admin is allowed",
   assert.deepEqual(evaluateDashboardAccess(admin, ypayRoute), { allowed: true });
 });
 
-test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY (+ Proker 2027); admin sees Sinergi YPAY & can manage operator_ypay", () => {
+test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY (+ Proker 2027 & Panduan); admin sees Sinergi YPAY & can manage operator_ypay", () => {
   assert.equal(OPERATOR_YPAY_MENU_GROUPS.length, 1);
-  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items.length, 2);
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items.length, 3);
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].to, "/dashboard/ypay");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[0].label, "Sinergi YPAY");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].to, "/dashboard/proker-2027");
   assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[1].label, "Proker 2027");
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[2].to, "/dashboard/panduan");
+  assert.equal(OPERATOR_YPAY_MENU_GROUPS[0].items[2].label, "Panduan");
 
   const layout = read("src/views/dashboard/DashboardLayout.vue");
   assert.ok(has(layout, "if (isOperatorYpay.value) return OPERATOR_YPAY_MENU_GROUPS"));
@@ -78,6 +84,7 @@ test("Sidebar & MobileChrome visibility: operator_ypay sees ONLY Sinergi YPAY (+
   assert.ok(has(mobile, "operator_ypay: ["));
   assert.ok(has(mobile, "{ key: 'ypay', to: '/dashboard/ypay', label: 'Sinergi YPAY'"));
   assert.ok(has(mobile, "{ key: 'proker', to: '/dashboard/proker-2027', label: 'Proker 2027'"));
+  assert.ok(has(mobile, "{ key: 'panduan', to: '/dashboard/panduan', label: 'Panduan'"));
 
   const userMgmt = read("src/views/dashboard/admin/UserManagement.vue");
   assert.ok(has(userMgmt, "{ id: 'operator_ypay', label: 'Operator YPAY' }"));

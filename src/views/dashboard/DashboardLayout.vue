@@ -254,7 +254,7 @@ const isAdmin = computed(() => authStore.isAdmin);
 const isGuru = computed(() => authStore.isGuru);
 const isOperatorYpay = computed(() => authStore.isOperatorYpay);
 
-const KEEP_ALIVE_VIEWS = ["YpayDashboardView", "Proker2027View"];
+const KEEP_ALIVE_VIEWS = ["YpayDashboardView", "Proker2027View", "PanduanDashboard"];
 
 const { name: pageTransition, onBeforeLeave, onAfterLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : isOperatorYpay.value ? "operator_ypay" : "guru") });
 

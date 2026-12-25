@@ -45,8 +45,9 @@ test("releases point at topics that exist; topic ids are unique; screenshots exi
 });
 
 test("who reads which guide; 'Baru' until opened on this device", () => {
-  assert.deepEqual(rolesFor("admin"), ["admin", "guru", "wali"]);
+  assert.deepEqual(rolesFor("admin"), ["admin", "guru", "operator_ypay", "wali"]);
   assert.deepEqual(rolesFor("guru"), ["guru", "wali"]);
+  assert.deepEqual(rolesFor("operator_ypay"), ["operator_ypay"]);
   assert.deepEqual(rolesFor("wali"), ["wali"]);
   assert.deepEqual(rolesFor(undefined), ["wali"]);
   const store = new Map();

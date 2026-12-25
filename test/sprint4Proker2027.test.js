@@ -66,9 +66,9 @@ test("Route /proker-2027 & /dashboard/proker-2027 exist and operator_ypay remain
     { allowed: false, redirect: YPAY_DASHBOARD_PATH },
   );
 
-  // Sidebar for operator_ypay has ONLY Sinergi YPAY and embedded Proker 2027
+  // Sidebar for operator_ypay has ONLY Sinergi YPAY, embedded Proker 2027, and Panduan
   const items = OPERATOR_YPAY_MENU_GROUPS.flatMap((g) => g.items.map((i) => i.to));
-  assert.deepEqual(items, ["/dashboard/ypay", "/dashboard/proker-2027"]);
+  assert.deepEqual(items, ["/dashboard/ypay", "/dashboard/proker-2027", "/dashboard/panduan"]);
 });
 
 test("Proker2027View enforces private PIN gate, official content, and zero forbidden wording", () => {

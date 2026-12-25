@@ -7,6 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import {
   evaluateDashboardAccess,
   homeRouteForRole,
+  isPanduanPath,
   isProker2027Path,
   isYpayRoutePath,
   YPAY_DASHBOARD_PATH,
@@ -617,7 +618,7 @@ router.beforeEach(async (to, from, next) => {
     });
     if (!decision.allowed) {
       next(decision.redirect);
-    } else if (isOperatorYpay && !isYpayRoutePath(to.path) && !isProker2027Path(to.path)) {
+    } else if (isOperatorYpay && !isYpayRoutePath(to.path) && !isProker2027Path(to.path) && !isPanduanPath(to.path)) {
       next(YPAY_DASHBOARD_PATH);
     } else {
       next();

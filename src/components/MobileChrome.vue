@@ -132,6 +132,7 @@ const ICON = {
   check: '<path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />',
   absenSantri: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" />',
   ypay: '<path d="M12 21s-7-4.5-9-9a5.4 5.4 0 0 1 9-5.8A5.4 5.4 0 0 1 21 12c-2 4.5-9 9-9 9z" />',
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />',
   menu: '<rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />',
 }
 const MENU = { key: 'menu', label: 'Menu', icon: ICON.menu, sheet: true }
@@ -153,6 +154,7 @@ const NAV = {
   operator_ypay: [
     { key: 'ypay', to: '/dashboard/ypay', label: 'Sinergi YPAY', icon: ICON.ypay },
     { key: 'proker', to: '/dashboard/proker-2027', label: 'Proker 2027', icon: ICON.daftar },
+    { key: 'panduan', to: '/dashboard/panduan', label: 'Panduan', icon: ICON.book },
     MENU,
   ],
 }

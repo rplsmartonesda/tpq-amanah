@@ -4,6 +4,7 @@
 export const YPAY_DASHBOARD_PATH = "/dashboard/ypay";
 export const PROKER_2027_PATH = "/proker-2027";
 export const DASHBOARD_PROKER_2027_PATH = "/dashboard/proker-2027";
+export const DASHBOARD_PANDUAN_PATH = "/dashboard/panduan";
 export const YPAY_SPP_MONTHLY_RATE = 20000;
 
 export const YPAY_MENU_ICON =
@@ -11,6 +12,9 @@ export const YPAY_MENU_ICON =
 
 export const PROKER_MENU_ICON =
   '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />';
+
+export const PANDUAN_MENU_ICON =
+  '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />';
 
 export const OPERATOR_YPAY_MENU_GROUPS = Object.freeze([
   {
@@ -26,6 +30,11 @@ export const OPERATOR_YPAY_MENU_GROUPS = Object.freeze([
         to: DASHBOARD_PROKER_2027_PATH,
         label: "Proker 2027",
         icon: PROKER_MENU_ICON,
+      },
+      {
+        to: DASHBOARD_PANDUAN_PATH,
+        label: "Panduan",
+        icon: PANDUAN_MENU_ICON,
       },
     ],
   },
@@ -52,6 +61,11 @@ export function isProker2027Path(path) {
   );
 }
 
+export function isPanduanPath(path) {
+  const p = String(path || "");
+  return p === DASHBOARD_PANDUAN_PATH || p.startsWith(`${DASHBOARD_PANDUAN_PATH}/`) || p === "/panduan";
+}
+
 /**
  * Evaluates whether an authenticated user may navigate to a protected route.
  * Returns { allowed: true } or { allowed: false, redirect: string }.
@@ -67,9 +81,9 @@ export function evaluateDashboardAccess(user, to = {}) {
     return { allowed: false, redirect: homeRouteForRole(role) };
   }
 
-  // Strict isolation for operator_ypay: ONLY /dashboard/ypay and /proker-2027 are accessible.
+  // Strict isolation for operator_ypay: ONLY /dashboard/ypay, Proker 2027, and Panduan are accessible.
   if (role === "operator_ypay") {
-    if (!isYpayRoutePath(path) && !isProker2027Path(path)) {
+    if (!isYpayRoutePath(path) && !isProker2027Path(path) && !isPanduanPath(path)) {
       return { allowed: false, redirect: YPAY_DASHBOARD_PATH };
     }
     return { allowed: true };

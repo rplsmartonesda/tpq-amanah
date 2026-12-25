@@ -12,10 +12,25 @@
 //   - when: { wali: tag } = only for a parent it concerns (backend wali_service panduanTags: munaqosyah, susulan, rapor)
 //   - the guide is a help centre: groups of topics, one topic per screen (?topik=<id>)
 
-export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', wali: 'Wali santri' }
+export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', operator_ypay: 'Operator YPAY', wali: 'Wali santri' }
 
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
+  {
+    id: '2026-12-sinergi-ypay',
+    date: '2026-12-25',
+    title: 'Panduan lengkap Sinergi YPAY, pengajuan santri baru & rekap SPP Excel',
+    roles: ['operator_ypay'],
+    topics: { operator_ypay: 'ypay-ringkasan' },
+    points: {
+      operator_ypay: [
+        'Atur nomor WA di tombol "Profil & WA" untuk menerima kabar otomatis saat pengajuan santri disetujui Admin TPQ',
+        'Nomor WA wali yang sudah tertaut di TPQ otomatis dipakai — cukup lengkapi kolom yang kosong saja',
+        'Ajukan anak binaan baru ke TPQ langsung dari tab Daftar (notifikasi real-time dikirim ke Admin TPQ)',
+        'Unduh Rekap SPP Kolektif dalam format Excel (.xlsx) rapi atau cetak A4 berkop surat & tanda tangan Kepala TPQ',
+      ],
+    },
+  },
   {
     id: '2026-12-data-wali',
     date: '2026-12-03',
@@ -338,6 +353,7 @@ export const RELEASES = [
 ]
 
 const shot = (file, caption) => ({ src: `/panduan/${file}.jpg`, caption })
+const svgShot = (file, caption) => ({ src: `/panduan/${file}.svg`, caption })
 const wideShot = (file, caption) => ({ ...shot(file, caption), wide: true }) // a laptop screen
 const by = (who, text) => ({ who, text }) // one step of a `flow`
 
@@ -1172,10 +1188,215 @@ const ADMIN = {
   ],
 }
 
-export const GUIDES = { admin: ADMIN, guru: GURU, wali: WALI }
+const OPERATOR_YPAY = {
+  intro: 'Panduan lengkap Operator YPAY Amanah Sejahtera: sinkronisasi anak binaan (Yatim & Dhuafa\'), aturan nomor WA wali & kakak-beradik, alur pengajuan santri baru ke Admin TPQ, aturan hapus/relasi data & status berhenti, rekap SPP kolektif Excel/A4, hingga Proker 2027.',
+  popular: [
+    { label: 'Lengkapi biodata & WA', icon: 'pencil', topic: 'ypay-lengkapi-data' },
+    { label: 'Ajukan / hubungkan anak', icon: 'plus', topic: 'ypay-daftar-baru' },
+    { label: 'Hapus, keluar & relasi data', icon: 'info', topic: 'ypay-hapus-relasi' },
+    { label: 'Rekap & Excel SPP', icon: 'coin', topic: 'ypay-rekap-spp' },
+  ],
+  groups: [
+    { title: 'Memulai & Ringkasan', icon: 'users', topics: ['ypay-ringkasan', 'ypay-profil-wa'] },
+    { title: 'Sinkronisasi, Biodata & WA Wali', icon: 'link', topics: ['ypay-lengkapi-data', 'ypay-wa-saudara', 'ypay-daftar-baru'] },
+    { title: 'Aturan Hapus, Relasi & Status Berhenti', icon: 'info', topics: ['ypay-hapus-relasi'] },
+    { title: 'Rekap SPP & Proker 2027', icon: 'file', topics: ['ypay-rekap-spp', 'ypay-proker-2027'] },
+  ],
+  links: {
+    'ypay-ringkasan': { to: '/dashboard/ypay' },
+    'ypay-profil-wa': { to: '/dashboard/ypay' },
+    'ypay-lengkapi-data': { to: '/dashboard/ypay' },
+    'ypay-wa-saudara': { to: '/dashboard/ypay' },
+    'ypay-daftar-baru': { to: '/dashboard/ypay' },
+    'ypay-hapus-relasi': { to: '/dashboard/ypay' },
+    'ypay-rekap-spp': { to: '/dashboard/ypay' },
+    'ypay-proker-2027': { to: '/dashboard/proker-2027' },
+  },
+  menus: [
+    {
+      title: 'Sinergi YPAY',
+      items: [
+        { label: 'Sinergi YPAY', to: '/dashboard/ypay', desc: 'Dashboard utama: kelola status binaan santri TPQ, lengkapi biodata & WA wali, kelola daftar anak belum terhubung, ajukan masuk TPQ, dan unduh Rekap SPP Excel (.xlsx).' },
+        { label: 'Proker 2027', to: '/dashboard/proker-2027', desc: 'Program Kerja TPQ Amanah 2027, jadwal KBM (termasuk Kamis Malam Yasin & Tahlil), progres 8 poin tindak lanjut, unduh PDF resmi, dan ruang kirim masukan.' },
+        { label: 'Panduan', to: '/dashboard/panduan', desc: 'Halaman panduan ini — berisi langkah visual, alur koordinasi, dan aturan relasi data yang selalu bisa dibuka kapan saja.' },
+      ],
+    },
+  ],
+  topics: [
+    {
+      id: 'ypay-ringkasan',
+      title: 'Mengenal Dashboard Sinergi YPAY',
+      summary: 'Semua pekerjaan harian Operator YPAY diringkas dalam 4 kartu angka real-time dan 3 tab utama yang ringan dibuka di HP maupun laptop.',
+      steps: [
+        'Buka menu Sinergi YPAY. Di kanan atas terdapat tombol "Profil & WA" (untuk mengatur nomor WA penerima notifikasi real-time) dan tombol "Muat Ulang" untuk menyegarkan data kapan saja.',
+        'Perhatikan 4 kartu angka real-time: (1) Binaan YPAY Aktif di TPQ (pecahan Yatim & Dhuafa\' dari total santri aktif), (2) Biodata Belum Lengkap (ketuk langsung untuk menyaring santri yang datanya masih kurang), (3) Anak YPAY Belum Terhubung (hanya menghitung yang aktif menunggu/belum mengaji — Alumni & Keluar YPAY otomatis tidak ikut terhitung), dan (4) Estimasi SPP Kolektif bulan berjalan.',
+        'Gunakan 3 tab ikon di bawah kartu: "Santri" (seluruh santri TPQ untuk menandai binaan & melengkapi biodata), "Rekap SPP" (absensi bulanan, Excel & Cetak A4), dan "Daftar" (daftar anak YPAY yang belum terhubung ke data santri TPQ).',
+        'Gunakan kotak pencarian dan dropdown filter di setiap tab agar layar HP tetap lapang dan mudah dicari.',
+      ],
+      tips: [
+        'Pindah antar menu Sinergi YPAY, Proker 2027, dan Panduan langsung tampil instan tanpa loading ulang — data tetap diperbarui secara senyap di latar belakang (ditandai badge kecil "Memperbarui…" bila koneksi sedang lambat).',
+        'Akun Operator YPAY difokuskan khusus pada Sinergi YPAY, Proker 2027, dan Panduan, sehingga aman tidak sengaja mengubah absensi harian, rapor akademik, atau tabungan santri TPQ.',
+      ],
+      shots: [
+        svgShot('ypay-beranda', '① Tombol Profil & WA ② 4 Kartu ringkasan real-time ③ 3 Tab kerja utama ④ Pencarian & dropdown filter'),
+      ],
+    },
+    {
+      id: 'ypay-profil-wa',
+      title: 'Mengatur Profil & Nomor WA Notifikasi',
+      summary: 'Simpan nomor WhatsApp Anda sekali saja agar otomatis menerima kabar real-time setiap kali Admin TPQ menyetujui atau mengembalikan pengajuan santri baru.',
+      steps: [
+        'Ketuk tombol "Profil & WA" (atau "Atur No. WA" bila muncul titik merah pengingat) di bagian kanan atas halaman Sinergi YPAY.',
+        'Periksa Nama Tampilan lalu masukkan Nomor WhatsApp aktif Anda (boleh diawali 08 atau 628 — sistem merapikannya otomatis).',
+        'Ketuk "Simpan Profil & WA".',
+      ],
+      tips: [
+        'Nomor WA ini hanya dipakai untuk notifikasi koordinasi resmi TPQ Amanah ↔ Operator YPAY (misalnya kabar ACC jilid & No. Induk santri baru).',
+        'Anda dapat mengganti nomor WA kapan saja dari tombol yang sama, atau meminta Admin TPQ mengisikannya melalui menu Akun Pengguna.',
+      ],
+      shots: [
+        svgShot('ypay-profil-wa', '① Tombol Atur No. WA di kanan atas ② Isi nomor WA aktif ③ Simpan untuk mengaktifkan notifikasi real-time'),
+      ],
+    },
+    {
+      id: 'ypay-lengkapi-data',
+      title: 'Melengkapi Biodata & Menandai Binaan YPAY',
+      summary: 'Cara menandai santri aktif TPQ sebagai Yatim/Dhuafa\' YPAY dan melengkapi biodata yang masih kosong secara non-destruktif (aman, tidak menimpa data resmi TPQ).',
+      steps: [
+        'Buka tab "Santri", lalu ketuk kartu "Biodata Belum Lengkap" (atau centang filter "Belum Lengkap") untuk melihat prioritas santri binaan yang datanya belum lengkap.',
+        'Ketuk tombol "Lengkapi" atau "Edit" pada baris/kartu santri.',
+        'Pilih Status Binaan: "Yatim YPAY", "Dhuafa\' YPAY", atau "Reguler". Pembayar SPP akan otomatis mengikuti menjadi "Yayasan (YPAY)" atau "Mandiri" (tetap bisa diubah manual bila ada kebijakan khusus).',
+        'Periksa label status di samping tiap kolom: kolom berlabel hijau "✓ Terisi" menandakan data sudah ada di TPQ, sedangkan label kuning "Belum diisi" menandakan data masih kosong dan perlu dilengkapi (Tempat Lahir, Tanggal Lahir, atau Nama Orang Tua).',
+        'Ketuk "Simpan Perubahan". Begitu No. WA Wali, TTL, dan Nama Orang Tua ketiganya terisi, status kelengkapan otomatis berubah menjadi "Lengkap".',
+      ],
+      tips: [
+        'Pengisian bersifat non-destruktif: biodata yang sudah terisi lengkap di TPQ tidak akan terhapus atau tertimpa.',
+        'Jika ada santri Reguler yang ternyata sudah masuk tanggungan binaan YPAY, cukup cari namanya di tab "Santri" → klik "Edit" → ubah Status Binaan ke Yatim/Dhuafa\' YPAY (tidak perlu membuat data baru di tab Daftar).',
+        'Operator YPAY hanya mengubah status binaan, pembayar SPP, catatan YPAY, dan biodata dasar — jilid, absensi, dan rapor akademik tetap dikelola penuh oleh guru & Admin TPQ.',
+      ],
+      shots: [
+        svgShot('ypay-lengkapi-data', '① Status Binaan & SPP otomatis ② Kolom bertanda Belum diisi ③ WA wali TPQ otomatis dipakai ④ Simpan'),
+      ],
+    },
+    {
+      id: 'ypay-wa-saudara',
+      title: 'Aturan Nomor WA Wali & Relasi Kakak-Beradik',
+      summary: 'Sistem Sinergi YPAY otomatis memanfaatkan nomor WA wali yang sudah tercatat di Portal Wali TPQ, mendukung hingga 2 nomor wali per santri, dan menautkan kakak-beradik secara otomatis.',
+      steps: [
+        'Saat membuka modal "Edit / Lengkapi Data" pada santri di tab "Santri", lihat bagian "No. WA Wali".',
+        'Jika santri sudah punya nomor WA di TPQ, nomor tersebut langsung tampil dengan lencana centang hijau (✓ 08xx-****-xxxx) dan OTOMATIS dihitung sebagai nomor WA lengkap — Anda tidak perlu mengetik ulang nomor yang sama.',
+        'Jika baru ada 1 nomor WA di TPQ dan Anda ingin menambahkan nomor wali ke-2 (misalnya nomor Ibu + nomor Ayah/Nenek), cukup ketik nomor tambahan pada kolom "Tambah No. WA Wali Tambahan (Opsional)" lalu simpan. Nomor lama dari TPQ tetap aman dan tidak terhapus.',
+        'Jika santri sudah memiliki 2 nomor WA tertaut (batas maksimal Portal Wali TPQ), kolom tambah WA otomatis terkunci agar tidak terjadi bentrok akun wali.',
+        'Untuk anak binaan kakak-beradik: cukup gunakan nomor WA orang tua/wali yang sama persis. Sistem otomatis mengenali relasi keluarga mereka dan menampilkan lencana seperti "2 bersaudara" atau "3 bersaudara".',
+      ],
+      tips: [
+        'Untuk anak di tab "Daftar" yang sudah terhubung ke TPQ, nomor WA terbaru dari TPQ juga ikut ditampilkan otomatis.',
+        'Nomor HP di tabel selalu disamarkan sebagian (mis. 0812-****-3456) demi menjaga privasi wali santri saat layar dibuka di tempat umum.',
+      ],
+      shots: [
+        svgShot('ypay-lengkapi-data', 'Lihat area ③: nomor WA yang sudah ada di TPQ otomatis dipakai; kolom tambah WA opsional mendukung hingga maksimal 2 nomor wali'),
+      ],
+    },
+    {
+      id: 'ypay-daftar-baru',
+      title: 'Menambah Anak Binaan, Hubungkan vs Ajukan Masuk TPQ',
+      summary: 'Pahami 3 jalur penanganan anak binaan di tab "Daftar" agar tidak pernah terjadi input ganda antara Operator YPAY dan Admin TPQ.',
+      flow: [
+        by('Operator', 'Tambah anak di tab Daftar (atau pilih data yang sudah ada), lalu ketuk "Ajukan ke TPQ" beserta catatan singkat (misal rencana mulai mengaji).'),
+        by('Admin', 'Menerima notifikasi WhatsApp real-time, mengecek kesiapan santri, lalu menekan "ACC & Pilih Jilid".'),
+        by('Sistem', 'Otomatis menerbitkan No. Induk santri, menandai Yatim/Dhuafa\' YPAY (SPP Yayasan), menyalin biodata yang tersedia, dan memindahkan anak ke daftar santri aktif TPQ.'),
+        by('Operator', 'Langsung menerima kabar WhatsApp real-time bahwa anak sudah resmi aktif beserta No. Induk dan penempatan jilidnya.'),
+      ],
+      steps: [
+        'Buka tab "Daftar" (Anak YPAY Belum Terhubung). Kenali dulu kondisinya sebelum memilih tombol:',
+        'JALUR 1 — Anak binaan BARU yang akan mulai mengaji di TPQ (belum pernah tercatat di TPQ): ketuk "+ Tambah", isi nama & biodata, lalu centang "Langsung ajukan masuk mengaji ke Admin TPQ" (atau ketuk tombol "Ajukan ke TPQ" pada kartu anak yang sudah ada). Status berubah menjadi "Menunggu ACC Admin" dan Admin langsung dikabari lewat WhatsApp.',
+        'JALUR 2 — Anak SUDAH mengaji di TPQ (namanya sudah ada di tab Santri TPQ, tapi masih tertulis di tab Daftar): JANGAN ajukan baru! Cukup ketuk tombol "Hubungkan", cari dan pilih nama santri TPQ yang cocok, lalu simpan. Status otomatis berubah menjadi "Sudah Terhubung", biodata kosong di TPQ dilengkapi otomatis, dan tidak terjadi data ganda.',
+        'JALUR 3 — Anak binaan YPAY yang BELUM mengaji di TPQ (sekadar arsip data yayasan): simpan dengan status "Belum Mengaji". Data ini aman tersimpan di tab Daftar tanpa mengotori jumlah santri aktif TPQ maupun tagihan SPP.',
+        'Jika Admin mengembalikan pengajuan (misalnya anak belum jadi mulai mengaji), status akan kembali ke "Belum Mengaji" disertai alasan Admin dan notifikasi WA ke Anda, sehingga bisa diajukan ulang kapan saja saat sudah siap.',
+      ],
+      tips: [
+        'Penempatan Jilid dan penerbitan Nomor Induk resmi TPQ selalu dilakukan oleh Admin TPQ saat ACC agar penomoran dan kelas tetap rapi.',
+        'Sebelum menekan "Ajukan ke TPQ", biasakan cek sebentar di tab "Santri" memakai kotak pencarian untuk memastikan anak tersebut belum pernah terdaftar di TPQ dengan nama panggilan berbeda.',
+      ],
+      shots: [
+        svgShot('ypay-pengajuan', '① Tambah anak baru ② Status Menunggu ACC Admin + notif WA ③ Pilih Ajukan ke TPQ (anak baru) atau Hubungkan (sudah ada di TPQ) ④ Hapus aman'),
+      ],
+    },
+    {
+      id: 'ypay-hapus-relasi',
+      title: 'Aturan Hapus Data, Putus Tautan & Anak Berhenti / Keluar YPAY',
+      summary: 'Panduan penting menjaga keutuhan relasi data: kapan tombol Hapus boleh dipakai, kenapa data terhubung dikunci, dan langkah tepat saat anak lulus, berhenti mengaji, atau keluar dari binaan YPAY.',
+      flow: [
+        by('Operator', 'Cek dulu posisi data: apakah masih di tab Daftar (belum terhubung) atau sudah aktif terhubung ke santri TPQ?'),
+        by('Sistem', 'Data belum terhubung boleh dihapus langsung oleh Operator; data yang sudah terhubung otomatis dikunci agar riwayat absen, rapor & SPP TPQ tidak rusak.'),
+        by('Admin', 'Jika salah menautkan anak atau santri berhenti mengaji di TPQ, Admin menindaklanjuti lewat "Putus Tautan" atau menonaktifkan status santri di TPQ.'),
+      ],
+      steps: [
+        'KASUS 1 — Salah input nama atau data dobel di tab "Daftar" (BELUM terhubung ke TPQ): ketuk ikon tempat sampah (Hapus) di kartu anak → muncul kotak konfirmasi bergaya web → pilih "Ya, Hapus". Tindakan ini aman dan sama sekali tidak menyentuh data santri aktif TPQ.',
+        'KASUS 2 — Data sudah berstatus "Sudah Terhubung" (salah menghubungkan ke santri TPQ lain): tombol Hapus sengaja dikunci (sistem menolak penghapusan langsung) agar riwayat absensi, rapor, dan tabungan santri TPQ tetap utuh. Hubungi Admin TPQ untuk menekan tombol "Putus Tautan" — data di tab Daftar akan kembali ke "Belum Terhubung" dan santri TPQ kembali menjadi Reguler (SPP Mandiri) tanpa kehilangan riwayat belajarnya.',
+        'KASUS 3 — Anak masih mengaji di TPQ, tetapi SUDAH KELUAR / tidak lagi ditanggung YPAY: JANGAN dihapus! Buka tab "Santri" → ketuk "Edit" pada nama anak → ubah Status Binaan menjadi "Reguler" (Pembayar SPP otomatis menjadi "Mandiri") → Simpan. Mulai bulan berjalan, anak otomatis tidak lagi masuk tagihan kolektif Rp20.000 YPAY, sementara ia tetap aktif mengaji di TPQ.',
+        'KASUS 4 — Anak di tab "Daftar" (belum mengaji di TPQ) sudah LULUS atau KELUAR dari YPAY: JANGAN dihapus jika masih ingin menyimpan arsip! Ketuk "Edit" → ubah status menjadi "Alumni" atau "Keluar YPAY" → Simpan. Status tersebut otomatis dikeluarkan dari hitungan kartu "Belum Terhubung" maupun tagihan SPP.',
+        'KASUS 5 — Anak binaan yang aktif di TPQ BERHENTI MENGAJI atau LULUS dari TPQ: infokan ke Admin TPQ / Guru jilid untuk menonaktifkan status santri di TPQ. Begitu status santri dinonaktifkan di TPQ, sistem otomatis menghentikan perhitungannya dari kartu "Binaan YPAY Aktif" dan dari tagihan SPP kolektif bulan berikutnya, sedangkan arsip laporan bulan-bulan sebelumnya tetap tersimpan rapi.',
+      ],
+      tips: [
+        'Prinsip utama relasi data: "Hapus" hanya untuk kesalahan input yang belum terhubung; untuk perubahan kondisi anak (keluar YPAY, lulus, berhenti mengaji), selalu gunakan "Ubah Status" agar jejak administrasi & keuangan yayasan tetap bisa diaudit kapan saja.',
+        'Jika suatu saat anak yang pernah berstatus Alumni / Keluar YPAY kembali aktif, datanya tinggal diedit statusnya tanpa perlu mengetik biodata dari awal.',
+      ],
+      shots: [
+        svgShot('ypay-hapus-status', '① Boleh Hapus jika belum terhubung ② Terkunci jika sudah terhubung (Putus Tautan oleh Admin) ③ Keluar YPAY tapi masih mengaji → ubah ke Reguler ④ Lulus / berhenti → Alumni, Keluar YPAY, atau Nonaktif TPQ'),
+      ],
+    },
+    {
+      id: 'ypay-rekap-spp',
+      title: 'Rekap Kehadiran, Unduh Excel (.xlsx) & Cetak SPP',
+      summary: 'Cara membaca aturan perhitungan tagihan SPP kolektif YPAY (Rp20.000/santri aktif), mengunduh file Excel siap serah terima ke Bendahara Yayasan, dan mencetak versi A4 resmi.',
+      steps: [
+        'Buka tab "Rekap SPP" lalu pilih bulan laporan pada pemilih bulan.',
+        'Pahami syarat anak masuk hitungan tagihan Rp20.000: santri wajib berstatus AKTIF di TPQ dan memiliki Pembayar SPP = "Yayasan (YPAY)". Santri nonaktif, santri Reguler (SPP Mandiri), serta anak di tab Daftar (Belum Mengaji / Menunggu ACC / Alumni / Keluar YPAY) otomatis TIDAK ikut ditagihkan.',
+        'Periksa ringkasan kehadiran tiap anak (Hadir, Izin, Sakit, Alfa) yang ditarik real-time dari absensi guru TPQ pada bulan tersebut, beserta kartu Grand Total Tagihan Kolektif.',
+        'Ketuk "Excel (.xlsx)" untuk mengunduh file spreadsheet berformat rapi (termasuk format Rupiah, baris Grand Total, dan blok tanda tangan Bendahara YPAY & Kepala TPQ) — siap langsung dibuka di Microsoft Excel atau Google Sheets.',
+        'Ketuk "Cetak" untuk mencetak dokumen A4 Portrait berkop surat resmi TPQ Amanah & YPAY Amanah Sejahtera yang sudah dilengkapi tanda tangan digital Kepala TPQ langsung dari sistem (di dialog cetak juga bisa pilih "Simpan sebagai PDF").',
+      ],
+      tips: [
+        'Pastikan status binaan dan biodata sudah diperbarui sebelum mengunduh rekap akhir bulan agar jumlah santri aktif dan Grand Total tagihan 100% cocok.',
+        'Anda juga bisa membuka bulan-bulan sebelumnya melalui pemilih bulan untuk keperluan arsip atau audit Bendahara Yayasan.',
+      ],
+      shots: [
+        svgShot('ypay-rekap-spp', '① Pilih bulan laporan ② Unduh Excel (.xlsx) atau Cetak A4 ③ Grand Total tagihan kolektif otomatis'),
+      ],
+    },
+    {
+      id: 'ypay-proker-2027',
+      title: 'Membaca Proker 2027 & Mengirim Masukan',
+      summary: 'Akses langsung dokumen Program Kerja TPQ Amanah 2027 dari dalam dashboard, unduh PDF resmi (Hal. 1–5), pantau progres 8 poin tindak lanjut, dan kirim masukan real-time.',
+      steps: [
+        'Pilih menu "Proker 2027" di sidebar (laptop) atau menu bawah (HP). Karena Anda sudah login sebagai Operator YPAY, dokumen langsung terbuka di dalam dashboard tanpa perlu memasukkan PIN.',
+        'Jelajahi 4 tab navigasi: "Pilar & KBM" (jadwal Senin–Jumat termasuk Kamis Malam: Yasin & Tahlil 18:00–19:30 WIB), "Kalender" (agenda 2027 & estimasi indikatif PHBI), "Tindak Lanjut" (progres live 8 poin kesepakatan TPQ–YPAY), dan "Masukan".',
+        'Ketuk "Unduh Dokumen PDF Resmi" untuk menyimpan ringkasan Proker (Hal. 1–5) atau ketuk ikon "Cetak" untuk mencetak versi A4 Portrait live lengkap dengan kop surat dan progres terbaru.',
+        'Di tab "Masukan", tuliskan saran, catatan, atau arahan pengurus lalu kirim — Admin TPQ langsung menerima notifikasi real-time dan dapat menuliskan balasan resmi di bawah masukan tersebut.',
+      ],
+      tips: [
+        'Pengurus YPAY yang belum memiliki akun dashboard tetap bisa membuka /proker-2027 dari halaman Beranda website dengan memasukkan PIN Akses Pengurus.',
+        'Daftar rinci nama & kontak anak binaan tidak ditaruh di PDF publik — seluruh data biodata binaan tetap terlindungi di dalam menu Sinergi YPAY yang wajib login.',
+      ],
+      shots: [
+        svgShot('ypay-proker', '① Unduh PDF resmi & tombol Cetak A4 ② 4 Tab navigasi rapi ③ Form kirim masukan langsung ke Admin TPQ'),
+      ],
+    },
+  ],
+}
 
-// the roles a person may read: admin all, guru guru + wali (to explain to parents), wali / guest only wali
-export const rolesFor = (role) => (role === 'admin' ? ['admin', 'guru', 'wali'] : role === 'guru' ? ['guru', 'wali'] : ['wali'])
+export const GUIDES = { admin: ADMIN, guru: GURU, operator_ypay: OPERATOR_YPAY, wali: WALI }
+
+// the roles a person may read: admin all, guru guru + wali, operator_ypay only operator_ypay, wali / guest only wali
+export const rolesFor = (role) =>
+  role === 'admin'
+    ? ['admin', 'guru', 'operator_ypay', 'wali']
+    : role === 'guru'
+      ? ['guru', 'wali']
+      : role === 'operator_ypay'
+        ? ['operator_ypay']
+        : ['wali']
 
 /* ------------------------------------------------------------------ what a person sees */
 export const NEWS_DAYS = 14

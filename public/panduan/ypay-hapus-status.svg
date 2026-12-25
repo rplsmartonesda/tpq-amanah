@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" width="390" height="780" role="img">
+  <defs>
+    <linearGradient id="hdrGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#042f22"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#064e3b" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="390" height="780" fill="#f8f6ef"/>
+
+  <!-- Mobile Top Bar -->
+  <rect width="390" height="64" fill="url(#hdrGrad)"/>
+  <circle cx="32" cy="32" r="15" fill="#ffffff"/>
+  <polygon points="32,20 42,27 38,40 26,40 22,27" fill="#065f46"/>
+  <text x="56" y="29" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" fill="#ffffff">TPQ Amanah</text>
+  <text x="56" y="45" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#a7f3d0">Aturan Relasi &amp; Hapus Data</text>
+  <circle cx="356" cy="32" r="15" fill="#d97706"/>
+  <text x="356" y="36" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#ffffff">OP</text>
+
+  <text x="18" y="95" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="15.5" font-weight="800" fill="#053827">Kapan Hapus vs Ubah Status?</text>
+  <text x="18" y="113" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" fill="#526a5f">Menjaga riwayat absensi, rapor &amp; SPP tetap aman</text>
+
+  <!-- Card 1: Boleh Hapus (Belum Terhubung) -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="130" width="354" height="124" rx="15" fill="#ffffff" stroke="#e2e8f0"/>
+    
+    <rect x="32" y="144" width="152" height="22" rx="11" fill="#d1fae5"/>
+    <text x="108" y="158.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#065f46">✓ BOLEH DIHAPUS (AMAN)</text>
+    <text x="32" y="186" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="800" fill="#053827">Data Salah Input / Dobel di Tab Daftar</text>
+    <text x="32" y="205" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">Berlaku untuk status Belum Terhubung / Belum Mengaji.</text>
+    <text x="32" y="221" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">Ketuk ikon 🗑 → konfirmasi "Ya, Hapus". Tidak mengubah</text>
+    <text x="32" y="237" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">data santri aktif di TPQ.</text>
+  </g>
+
+  <!-- Card 2: Sudah Terhubung -> Kunci Hapus / Putus Tautan Admin -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="268" width="354" height="132" rx="15" fill="#fffbeb" stroke="#f59e0b" stroke-opacity="0.5"/>
+    
+    <rect x="32" y="282" width="174" height="22" rx="11" fill="#fde68a"/>
+    <text x="119" y="296.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#92400e">🔒 TERKUNCI (SUDAH TERHUBUNG)</text>
+    <text x="32" y="324" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="800" fill="#78350f">Salah Menautkan Anak ke Santri TPQ?</text>
+    <text x="32" y="343" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#78350f">Data yang sudah terhubung tidak bisa dihapus langsung</text>
+    <text x="32" y="359" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#78350f">agar riwayat absen, rapor &amp; tabungan tetap utuh.</text>
+    <text x="32" y="381" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="800" fill="#92400e">→ Hubungi Admin TPQ untuk klik "Putus Tautan".</text>
+  </g>
+
+  <!-- Card 3: Keluar dari YPAY (Tapi Masih Mengaji di TPQ) -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="414" width="354" height="126" rx="15" fill="#ffffff" stroke="#e2e8f0"/>
+    
+    <rect x="32" y="428" width="176" height="22" rx="11" fill="#dbeafe"/>
+    <text x="120" y="442.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#1e40af">TAB SANTRI → UBAH KE REGULER</text>
+    <text x="32" y="470" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="800" fill="#053827">Keluar YPAY, Tapi Masih Mengaji di TPQ</text>
+    <text x="32" y="489" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">Buka Tab Santri → Edit → ubah Status Binaan menjadi</text>
+    <text x="32" y="505" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">"Reguler" (SPP otomatis jadi Mandiri). Otomatis tidak</text>
+    <text x="32" y="521" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">lagi masuk tagihan kolektif Rp20.000 YPAY.</text>
+  </g>
+
+  <!-- Card 4: Lulus / Berhenti Mengaji / Keluar YPAY di Daftar -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="554" width="354" height="132" rx="15" fill="#ffffff" stroke="#e2e8f0"/>
+    
+    <rect x="32" y="568" width="198" height="22" rx="11" fill="#f1f5f9"/>
+    <text x="131" y="582.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#334155">ALUMNI / KELUAR YPAY / NONAKTIF</text>
+    <text x="32" y="610" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="800" fill="#053827">Anak Lulus atau Berhenti Mengaji?</text>
+    <text x="32" y="629" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">• Di Tab Daftar: ubah status jadi "Alumni" / "Keluar YPAY".</text>
+    <text x="32" y="646" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" fill="#475569">• Di Tab Santri: infokan Admin TPQ untuk menonaktifkan.</text>
+    <text x="32" y="666" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.4" font-weight="700" fill="#065f46">✓ Otomatis berhenti dari hitungan KPI &amp; SPP bulanan!</text>
+  </g>
+
+  <!-- Callouts -->
+  
+    <rect x="14" y="126" width="362" height="132" rx="16" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(372,130)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">1</text>
+    </g>
+  
+    <rect x="14" y="264" width="362" height="140" rx="16" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(372,268)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">2</text>
+    </g>
+  
+    <rect x="14" y="410" width="362" height="134" rx="16" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(372,414)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">3</text>
+    </g>
+  
+    <rect x="14" y="550" width="362" height="140" rx="16" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(372,554)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">4</text>
+    </g>
+
+  <!-- Bottom Nav -->
+  <rect x="18" y="708" width="354" height="56" rx="28" fill="#064e3b" filter="url(#cardShadow)"/>
+  <text x="95" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#d1fae5">Sinergi YPAY</text>
+  <text x="216" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#d1fae5">Proker 2027</text>
+  <rect x="276" y="717" width="80" height="38" rx="19" fill="rgba(255,255,255,0.18)"/>
+  <text x="316" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#fde68a">Panduan</text>
+</svg>

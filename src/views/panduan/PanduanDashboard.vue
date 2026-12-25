@@ -1,5 +1,5 @@
 <template>
-  <!-- /dashboard/panduan: admin reads the guides of admin, guru and wali; a guru those of guru and wali -->
+  <!-- /dashboard/panduan: admin reads all guides; guru reads guru & wali; operator_ypay reads operator_ypay -->
   <PanduanGuide :roles="rolesFor(role)" :own-role="role" tone="dashboard" />
 </template>
 
@@ -9,6 +9,13 @@ import PanduanGuide from '@/components/panduan/PanduanGuide.vue'
 import { useAuthStore } from '@/stores/auth'
 import { rolesFor } from '@/content/panduan'
 
+defineOptions({ name: 'PanduanDashboard' })
+
 const authStore = useAuthStore()
-const role = computed(() => (authStore.user?.role === 'admin' ? 'admin' : 'guru'))
+const role = computed(() => {
+  const r = authStore.user?.role
+  if (r === 'admin') return 'admin'
+  if (r === 'operator_ypay') return 'operator_ypay'
+  return 'guru'
+})
 </script>

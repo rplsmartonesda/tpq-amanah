@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" width="390" height="780" role="img">
+  <defs>
+    <linearGradient id="hdrGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#042f22"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#064e3b" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="390" height="780" fill="#f8f6ef"/>
+
+  <!-- Mobile Top Bar -->
+  <rect width="390" height="64" fill="url(#hdrGrad)"/>
+  <circle cx="32" cy="32" r="15" fill="#ffffff"/>
+  <polygon points="32,20 42,27 38,40 26,40 22,27" fill="#065f46"/>
+  <text x="56" y="29" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" fill="#ffffff">TPQ Amanah</text>
+  <text x="56" y="45" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#a7f3d0">Operator YPAY</text>
+  <circle cx="356" cy="32" r="15" fill="#d97706"/>
+  <text x="356" y="36" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#ffffff">OP</text>
+
+  <!-- Screen Content -->
+  
+  <!-- Tabs (Daftar aktif) -->
+  <rect x="18" y="80" width="354" height="50" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="76" y="109" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#475569">Santri (77)</text>
+  <text x="195" y="109" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#475569">Rekap SPP</text>
+  <rect x="252" y="85" width="115" height="40" rx="10" fill="#064e3b"/>
+  <text x="310" y="109" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#ffffff">Daftar (25)</text>
+
+  <!-- Toolbar + Add Button -->
+  <rect x="18" y="144" width="354" height="82" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="30" y="155" width="218" height="32" rx="9" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="42" y="175" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" fill="#64748b">🔍  Cari anak belum terhubung…</text>
+  
+    <rect x="256" y="155" width="104" height="32" rx="10" fill="#064e3b" stroke="none" stroke-width="0"/>
+    <text x="308" y="174.96" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#ffffff">+ Tambah</text>
+  <rect x="30" y="193" width="330" height="24" rx="7" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="42" y="209" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="600" fill="#334155">Status: Semua · Menunggu ACC (1) · Belum Mengaji (24) ▾</text>
+
+  <!-- Card 1: Menunggu ACC Admin -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="242" width="354" height="122" rx="15" fill="#fffbeb" stroke="#f59e0b" stroke-opacity="0.5"/>
+    <text x="32" y="266" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" fill="#053827">Budi Santoso (Contoh)</text>
+    
+    <rect x="32" y="275" width="76" height="20" rx="10" fill="#d1fae5"/>
+    <text x="70" y="288.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#065f46">Yatim YPAY</text>
+    
+    <rect x="114" y="275" width="134" height="20" rx="10" fill="#fde68a"/>
+    <text x="181" y="288.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#92400e">⏳ Menunggu ACC Admin</text>
+    <text x="32" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.2" fill="#78350f">Catatan: "Rencana mulai mengaji Senin sore"</text>
+    <text x="32" y="330" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" fill="#92400e">Notifikasi WA telah dikirim ke Admin TPQ ✓</text>
+    
+    <rect x="32" y="339" width="76" height="19" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="70" y="351.92" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#334155">Edit</text>
+  </g>
+
+  <!-- Card 2: Belum Mengaji -> Ajukan ke TPQ / Hubungkan / Hapus -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="378" width="354" height="150" rx="15" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="32" y="402" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="800" fill="#053827">Nadia Putri (Contoh)</text>
+    
+    <rect x="32" y="411" width="76" height="20" rx="10" fill="#d1fae5"/>
+    <text x="70" y="424.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#065f46">Yatim YPAY</text>
+    
+    <rect x="114" y="411" width="94" height="20" rx="10" fill="#f1f5f9"/>
+    <text x="161" y="424.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#475569">Belum Mengaji</text>
+    <text x="32" y="449" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" fill="#475569">Ibu Rina · 0858-****-1122 · Sidoarjo, 2016</text>
+    
+    <rect x="32" y="466" width="122" height="34" rx="10" fill="#d97706" stroke="none" stroke-width="0"/>
+    <text x="93" y="486.96" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Ajukan ke TPQ</text>
+    
+    <rect x="162" y="466" width="98" height="34" rx="10" fill="#064e3b" stroke="none" stroke-width="0"/>
+    <text x="211" y="486.96" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#ffffff">Hubungkan</text>
+    
+    <rect x="268" y="466" width="44" height="34" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="290" y="486.6" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10" font-weight="700" fill="#334155">Edit</text>
+    
+    <rect x="318" y="466" width="42" height="34" rx="10" fill="#fef2f2" stroke="#fecaca" stroke-width="1.2"/>
+    <text x="339" y="487.32" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#b91c1c">🗑</text>
+  </g>
+
+  <!-- Card 3: Alumni / Keluar YPAY info -->
+  <g filter="url(#cardShadow)">
+    <rect x="18" y="542" width="354" height="114" rx="15" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="32" y="566" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#475569">Fajar Pratama (Contoh)</text>
+    
+    <rect x="32" y="576" width="78" height="20" rx="10" fill="#f1f5f9"/>
+    <text x="71" y="589.42" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" fill="#475569">Keluar YPAY</text>
+    <text x="32" y="614" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.2" fill="#64748b">Status Alumni / Keluar YPAY otomatis tidak dihitung</text>
+    <text x="32" y="630" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.2" fill="#64748b">sebagai binaan belum terhubung maupun tagihan SPP.</text>
+  </g>
+
+  
+    <rect x="252" y="151" width="112" height="40" rx="12" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(360,155)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">1</text>
+    </g>
+  
+    <rect x="14" y="238" width="362" height="130" rx="16" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(18,242)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">2</text>
+    </g>
+  
+    <rect x="28" y="462" width="236" height="42" rx="12" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(32,466)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">3</text>
+    </g>
+  
+    <rect x="314" y="462" width="50" height="42" rx="12" fill="none" stroke="#e11d48" stroke-width="2.6"/>
+    
+    <g transform="translate(360,466)">
+      <circle r="13" fill="#e11d48" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="0" y="4.5" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#ffffff">4</text>
+    </g>
+
+
+  <!-- Floating Bottom BubbleNav -->
+  <rect x="18" y="708" width="354" height="56" rx="28" fill="#064e3b" filter="url(#cardShadow)"/>
+  
+        <rect x="34" y="717" width="122" height="38" rx="19" fill="rgba(255,255,255,0.18)"/>
+        <text x="95" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="800" fill="#fde68a">Sinergi YPAY</text>
+        <rect x="162" y="717" width="108" height="38" rx="19" fill="transparent"/>
+        <text x="216" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#d1fae5">Proker 2027</text>
+        <rect x="276" y="717" width="80" height="38" rx="19" fill="transparent"/>
+        <text x="316" y="740" text-anchor="middle" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#d1fae5">Panduan</text>
+</svg>
