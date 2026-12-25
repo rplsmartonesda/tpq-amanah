@@ -106,6 +106,9 @@
           <label v-if="groupBy === 'phone'" class="wv-check wv-groupby-only">
             <input v-model="onlyShared" type="checkbox" /> Hanya nomor dengan lebih dari 1 santri
           </label>
+          <label v-if="groupBy === 'santri'" class="wv-check wv-groupby-only">
+            <input v-model="onlyMultiWali" type="checkbox" /> Hanya santri dengan lebih dari 1 wali
+          </label>
         </div>
 
         <div v-if="tab === 'all' && !controlsOpen && activeControlCount" class="wv-active-tags">
@@ -194,7 +197,12 @@
             <li v-for="r in grp.rows" :key="`${grp.key}-${r.santriId}`" class="wv-row is-line">
               <button type="button" class="wv-line" @click="openDetail(r)">
                 <span class="wv-line-name"><strong>{{ r.name }}</strong> <span class="wv-sub">· {{ levelName(r.classId) }}</span></span>
-                <span class="wv-line-wali wv-sub">{{ waliText(r) }}</span>
+                <span class="wv-line-wali wv-sub">
+                  <span v-if="groupBy === 'santri'" class="wv-wali-count" :class="{ 'is-multi': r.guardians.length > 1, 'is-zero': !r.guardians.length }">
+                    {{ r.guardians.length ? `${r.guardians.length} wali` : '0 wali' }}
+                  </span>
+                  {{ waliText(r) }}
+                </span>
                 <span class="wv-line-time wv-sub"><template v-if="rowTime(r)">{{ rowTime(r).label }} {{ timeAgo(rowTime(r).at, now) }}</template></span>
                 <span class="wv-line-state">
                   <span v-if="rowState(r).ok" class="wv-tick" role="img" aria-label="Terverifikasi"><LineIcon name="check" :size="15" :stroke="3" /></span>
@@ -857,11 +865,12 @@ const visibleRows = computed(() => {
   return sortRows(filteredByClass.value.filter((r) => matchStatus(r, statusFilter.value) && (!q || r.name.toLowerCase().includes(q))))
 })
 
-/* ---- laying out the list: one list, by jilid, or by the wali's number (a number linked to several children) */
+/* ---- laying out the list: one list, by jilid, by wali number, or by santri (linked wali count) */
 const GROUPINGS = [
   { value: 'none', label: 'Tanpa' },
   { value: 'jilid', label: 'Per jilid' },
   { value: 'phone', label: 'Per nomor wali' },
+  { value: 'santri', label: 'Per santri (jumlah wali)' },
 ]
 const GROUP_KEY = 'wv-group-by'
 const readGroupBy = () => {
@@ -874,6 +883,7 @@ const readGroupBy = () => {
 }
 const groupBy = ref(readGroupBy())
 const onlyShared = ref(false)
+const onlyMultiWali = ref(false)
 const activeControlCount = computed(() =>
   (statusFilter.value !== 'all' ? 1 : 0) + (sortBy.value !== 'newest' ? 1 : 0) + (groupBy.value !== 'none' ? 1 : 0),
 )
@@ -916,6 +926,24 @@ const groupedRows = computed(() => {
       .map(([phone, g]) => ({ key: `p${phone}`, title: `${relationLabel(g.relation)} · ${displayPhone(phone)}`, note: `${g.rows.length} santri`, rows: g.rows }))
     if (none.length && !onlyShared.value) groups.push({ key: 'pnone', title: 'Belum ada wali tertaut', note: `${none.length} santri`, rows: none })
     return groups
+  }
+  if (groupBy.value === 'santri') {
+    // group santri by how many linked wali accounts they have (most wali first)
+    const byCount = new Map()
+    for (const r of list) {
+      const n = r.guardians.length
+      if (onlyMultiWali.value && n <= 1) continue
+      if (!byCount.has(n)) byCount.set(n, [])
+      byCount.get(n).push(r)
+    }
+    return [...byCount.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([n, rows]) => ({
+        key: `sw${n}`,
+        title: n === 0 ? 'Belum ada wali tertaut' : `${n} wali tertaut`,
+        note: `${rows.length} santri`,
+        rows,
+      }))
   }
   return [{ key: 'all', title: '', note: '', rows: list }]
 })
@@ -2254,6 +2282,28 @@ textarea.wv-input {
 
 .wv-line-name strong {
   color: #0b3b2a;
+}
+
+.wv-wali-count {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #e6f4ee;
+  color: #065f46;
+  vertical-align: 1px;
+}
+
+.wv-wali-count.is-multi {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.wv-wali-count.is-zero {
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .wv-line-wali,

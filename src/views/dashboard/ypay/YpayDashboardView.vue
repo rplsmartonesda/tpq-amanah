@@ -292,7 +292,13 @@
                   <div class="ypay-cell-main">
                     <span>{{ s.parentName || "—" }}</span>
                     <span class="ypay-sub">
-                      {{ s.guardianPhonesMasked?.length ? s.guardianPhonesMasked.join(", ") : "Belum ada WA" }}
+                      <template v-if="s.guardianPhonesMasked?.length">
+                        {{ s.guardianPhonesMasked.join(", ") }}
+                      </template>
+                      <template v-else-if="s.profilePhoneEntries?.length">
+                        Biodata: {{ s.profilePhoneEntries.map((p) => p.masked).join(", ") }}
+                      </template>
+                      <template v-else>Belum ada WA</template>
                       <span v-if="s.siblingCount > 1" class="ypay-sibling-pill">{{ s.siblingCount }} bersaudara</span>
                     </span>
                     <span v-if="s.birthDate" class="ypay-sub">
@@ -350,7 +356,13 @@
               <div>
                 <dt>No. WA Wali</dt>
                 <dd>
-                  {{ s.guardianPhonesMasked?.length ? s.guardianPhonesMasked.join(", ") : "Belum ada WA" }}
+                  <template v-if="s.guardianPhonesMasked?.length">
+                    {{ s.guardianPhonesMasked.join(", ") }}
+                  </template>
+                  <template v-else-if="s.profilePhoneEntries?.length">
+                    Biodata: {{ s.profilePhoneEntries.map((p) => p.masked).join(", ") }}
+                  </template>
+                  <template v-else>Belum ada WA</template>
                   <span v-if="s.siblingCount > 1" class="ypay-sibling-pill">{{ s.siblingCount }} bersaudara</span>
                 </dd>
               </div>
@@ -953,13 +965,24 @@
                 <label for="ys-phone" class="pp-label ypay-label-row">
                   <span>{{ santriModal.guardianPhonesMasked?.length ? "Tambah No. WA Wali Tambahan (Opsional)" : "No. WA Wali" }}</span>
                   <em class="ypay-field-pill" :class="santriModal.guardianPhonesMasked?.length ? 'is-ok' : 'is-warn'">
-                    {{ santriModal.guardianPhonesMasked?.length ? `✓ ${santriModal.guardianPhonesMasked.length} Tertaut di TPQ` : "Belum diisi" }}
+                    {{ santriModal.guardianPhonesMasked?.length ? `✓ ${santriModal.guardianPhonesMasked.length} Tertaut di TPQ` : "Belum tertaut" }}
                   </em>
                 </label>
 
                 <div v-if="santriModal.guardianPhonesMasked?.length" class="ypay-linked-phones">
                   <span v-for="ph in santriModal.guardianPhonesMasked" :key="ph" class="ypay-phone-chip">
                     ✓ {{ ph }}
+                  </span>
+                </div>
+
+                <div v-if="santriModal.profilePhoneEntries?.length" class="ypay-biodata-phones">
+                  <span class="ypay-biodata-phones-label">Kontak di biodata formulir (bukan akun Portal Wali):</span>
+                  <span
+                    v-for="entry in santriModal.profilePhoneEntries"
+                    :key="`${entry.label}-${entry.masked}`"
+                    class="ypay-phone-chip is-biodata"
+                  >
+                    {{ entry.label }}: {{ entry.masked }}
                   </span>
                 </div>
 
@@ -2630,6 +2653,27 @@ onActivated(() => {
   color: #065f46;
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.ypay-biodata-phones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ypay-biodata-phones-label {
+  font-size: 0.74rem;
+  color: #5b7267;
+  width: 100%;
+}
+
+.ypay-phone-chip.is-biodata {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+  font-weight: 600;
 }
 
 /* Shimmer Skeleton Loader */

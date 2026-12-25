@@ -17,10 +17,13 @@ test("Data Wali Santri: who decides is what the server says (the admin and the j
   assert.ok(has(v, "if (w.status === 'waiting') return `Dikabarkan ke ${w.teacherNames || 'guru jilidnya'}"), "the row says who was told");
 });
 
-test("Data Wali Santri: the list laid out by jilid or by the wali's number, remembered", () => {
+test("Data Wali Santri: the list laid out by jilid, by wali number, or by santri (wali count), remembered", () => {
   const v = read("src/views/dashboard/admin/AdminWaliView.vue");
   assert.ok(has(v, "{ value: 'phone', label: 'Per nomor wali' }"));
+  assert.ok(has(v, "{ value: 'santri', label: 'Per santri (jumlah wali)' }"));
   assert.ok(has(v, "if (!by.has(g.phone)) by.set(g.phone, { relation: g.relation, rows: [] })"), "a child with two wali under both numbers");
+  assert.ok(has(v, "if (groupBy.value === 'santri')"), "santri grouped by number of linked wali");
+  assert.ok(has(v, "Hanya santri dengan lebih dari 1 wali"), "filter for multi-wali santri");
   assert.ok(has(v, "localStorage.setItem(GROUP_KEY, v)"));
 });
 
