@@ -647,7 +647,7 @@ onMounted(() => {
   width: var(--sidebar-w);
   flex: none;
   position: fixed;
-  top: 0;
+  top: var(--banner-h, 0px);
   left: 0;
   bottom: 0;
   z-index: var(--z-fixed);
@@ -1311,7 +1311,7 @@ onMounted(() => {
 
 @media (min-width: 1024px) {
   .dashboard-main {
-    padding: var(--space-2xl);
+    padding: calc(var(--space-2xl) + var(--banner-h, 0px)) var(--space-2xl) var(--space-2xl);
   }
 
   .loading-overlay {

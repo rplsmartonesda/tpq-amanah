@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
   /* ---- top bar ---- */
   .mc-bar {
     position: fixed;
-    top: var(--banner-h, 0px);
+    top: 0;
     left: 0;
     right: 0;
     z-index: var(--z-fixed, 300);
