@@ -270,4 +270,20 @@ html.wali-no-overscroll body {
     animation: none;
   }
 }
+
+@media print {
+  .wali-bar,
+  .wali-pull,
+  :deep(.bn-wrap) {
+    display: none !important;
+  }
+
+  .wali-shell,
+  .wali-main {
+    background: #ffffff !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
 </style>

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   KALENDER_LEGEND,
   WEEKDAY_LABELS_ID,
+  buildAnnualPrintMatrix,
   buildCurrentWeekDays,
   buildMonthGrid,
   countdownLabel,
@@ -270,4 +271,23 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.ok(guruDash.includes("KalenderMiniWidget"));
   assert.ok(boardSrc.includes("Kehadiran &amp; Izin Ananda") && boardSrc.includes("showIzinSakitAlfa"));
   assert.ok(waliHome.includes("waliUpcomingAgenda") && waliHome.includes("waliUpcomingIzin"));
+
+  // Single-page A4 Landscape annual print matrix
+  assert.ok(boardSrc.includes("size: A4 landscape"), "Kalender print uses A4 landscape");
+  assert.ok(boardSrc.includes("print-color-adjust: exact"), "Kalender print preserves pastel tones");
+  const matrix = buildAnnualPrintMatrix(2027, [
+    { id: "h1", title: "Tahun Baru", category: "libur", kbmImpact: "libur", status: "confirmed", startDate: "2027-01-01", source: "holiday_national" },
+    { id: "m1", title: "Masuk Aktif", category: "kbm", status: "confirmed", startDate: "2027-01-06", source: "calendar" },
+    { id: "u1", title: "Pekan Ujian", category: "ujian", status: "confirmed", startDate: "2027-01-11", endDate: "2027-01-15", source: "calendar" },
+    { id: "r1", title: "Rapor Tentatif", category: "rapor", status: "tentative", startDate: null, targetMonth: "2027-01", source: "calendar" },
+  ]);
+  assert.equal(matrix.months.length, 12);
+  // Jan 2027 has 21 weekdays; 2027-01-01 is Friday (holiday) -> 20 effective KBM days
+  assert.equal(matrix.months[0].effectiveDays, 20);
+  assert.equal(matrix.months[0].hasTentative, true);
+  assert.equal(matrix.months[0].cells[0].code, "L");
+  assert.equal(matrix.months[0].cells[5].code, "M");
+  assert.equal(matrix.months[0].cells[10].code, "U");
+  assert.equal(matrix.months[1].cells[28].valid, false, "Feb 29 invalid in non-leap year 2027");
+  assert.equal(matrix.heTotal, matrix.heSemester1 + matrix.heSemester2);
 });

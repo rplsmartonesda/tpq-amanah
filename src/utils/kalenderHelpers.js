@@ -316,3 +316,129 @@ export function toAttendanceCalendarEvent(att) {
     },
   };
 }
+
+// Builds a compact 12-month × 31-day annual matrix + effective-day counts (5-day KBM: Mon–Fri)
+// for the single-page A4 Landscape print layout.
+export function buildAnnualPrintMatrix(year, events = []) {
+  const y = Number(year) || defaultKalenderYear();
+  const activeEvents = (events || []).filter((e) => e && e.status !== "cancelled");
+
+  // Index dated TPQ/holiday events by YYYY-MM-DD (exclude child personal attendance from HE calculation)
+  const dayEventsMap = new Map();
+  const tentativeByMonth = new Map();
+
+  for (const ev of activeEvents) {
+    if (ev.isAttendanceLayer) continue;
+    if (ev.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+      const startMs = Date.parse(`${ev.startDate}T00:00:00Z`);
+      const endStr = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
+      const endMs = Date.parse(`${endStr}T00:00:00Z`);
+      const span = Math.min(62, Math.floor((endMs - startMs) / 86_400_000) + 1);
+      for (let i = 0; i < span; i++) {
+        const iso = new Date(startMs + i * 86_400_000).toISOString().slice(0, 10);
+        if (!iso.startsWith(`${y}-`)) continue;
+        if (!dayEventsMap.has(iso)) dayEventsMap.set(iso, []);
+        dayEventsMap.get(iso).push(ev);
+      }
+    } else if (ev.targetMonth && ev.targetMonth.startsWith(`${y}-`)) {
+      if (!tentativeByMonth.has(ev.targetMonth)) tentativeByMonth.set(ev.targetMonth, []);
+      tentativeByMonth.get(ev.targetMonth).push(ev);
+    }
+  }
+
+  const PRIORITY = [
+    { match: (e) => e.category === "libur" || e.kbmImpact === "libur", code: "L", tone: "rose" },
+    { match: (e) => e.category === "ujian", code: "U", tone: "amber" },
+    { match: (e) => e.category === "phbi", code: "P", tone: "teal" },
+    { match: (e) => e.category === "rapor", code: "R", tone: "indigo" },
+    { match: (e) => e.category === "psb", code: "B", tone: "sky" },
+    { match: (e) => e.category === "kbm", code: "M", tone: "emerald" },
+    { match: (e) => e.category === "internal", code: "I", tone: "slate" },
+  ];
+
+  const months = [];
+  let heSemester1 = 0;
+  let heSemester2 = 0;
+
+  for (let mIdx = 0; mIdx < 12; mIdx++) {
+    const mm = String(mIdx + 1).padStart(2, "0");
+    const monthKey = `${y}-${mm}`;
+    const daysInMonth = new Date(Date.UTC(y, mIdx + 1, 0)).getUTCDate();
+    const cells = [];
+    let effectiveDays = 0;
+
+    for (let day = 1; day <= 31; day++) {
+      if (day > daysInMonth) {
+        cells.push({ day, valid: false, code: "", tone: "invalid", isWeekend: false, isSunday: false, isEffective: false });
+        continue;
+      }
+      const dd = String(day).padStart(2, "0");
+      const iso = `${monthKey}-${dd}`;
+      const dow = new Date(Date.UTC(y, mIdx, day)).getUTCDay();
+      const isSunday = dow === 0;
+      const isWeekend = dow === 0 || dow === 6;
+      const list = dayEventsMap.get(iso) || [];
+
+      const isHoliday = list.some((e) => e.category === "libur" || e.kbmImpact === "libur");
+      const isEffective = !isWeekend && !isHoliday;
+      if (isEffective) effectiveDays += 1;
+
+      let code = "";
+      let tone = isSunday ? "sunday" : isWeekend ? "weekend" : "effective";
+
+      if (list.length) {
+        for (const rule of PRIORITY) {
+          if (list.some(rule.match)) {
+            code = rule.code;
+            tone = rule.tone;
+            break;
+          }
+        }
+      }
+
+      cells.push({
+        day,
+        iso,
+        valid: true,
+        code,
+        tone,
+        isWeekend,
+        isSunday,
+        isEffective,
+      });
+    }
+
+    if (mIdx < 6) heSemester1 += effectiveDays;
+    else heSemester2 += effectiveDays;
+
+    months.push({
+      index: mIdx,
+      monthKey,
+      name: MONTH_NAMES_ID[mIdx],
+      shortName: SHORT_MONTHS_ID[mIdx],
+      semester: mIdx < 6 ? 1 : 2,
+      effectiveDays,
+      hasTentative: (tentativeByMonth.get(monthKey) || []).length > 0,
+      cells,
+    });
+  }
+
+  const tpqAgendas = activeEvents.filter(
+    (e) => !e.isAttendanceLayer && e.source !== "holiday_national" && e.source !== "holiday_custom",
+  );
+  const holidays = activeEvents.filter(
+    (e) => !e.isAttendanceLayer && (e.source === "holiday_national" || e.source === "holiday_custom"),
+  );
+  const attendanceNotes = activeEvents.filter((e) => e.isAttendanceLayer && e.attendanceMeta?.status !== "hadir");
+
+  return {
+    year: y,
+    months,
+    heSemester1,
+    heSemester2,
+    heTotal: heSemester1 + heSemester2,
+    tpqAgendas,
+    holidays,
+    attendanceNotes,
+  };
+}

@@ -663,7 +663,7 @@ const KALENDER_TPQ = {
   tips: [
     'Agenda kategori "Internal Asatidz" otomatis terkunci pada visibilitas internal sehingga tidak pernah bocor ke website publik maupun Portal Wali.',
     'Hari libur nasional, libur khusus TPQ, serta kegiatan / munaqosyah bertanggal tampil otomatis tanpa perlu input dua kali.',
-    'Gunakan tombol "Cetak A4" untuk mencetak Kalender Pendidikan & Agenda TPQ berkop surat resmi dalam format potret rapi.',
+    'Gunakan tombol "Cetak A4" untuk mencetak Kalender Pendidikan & Agenda TPQ berkop surat resmi dalam format 1 halaman A4 landscape (matriks 12 bulan + hitungan hari efektif).',
   ],
 }
 

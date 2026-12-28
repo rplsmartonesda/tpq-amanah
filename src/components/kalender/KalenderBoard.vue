@@ -1,19 +1,182 @@
 <template>
   <div class="kal-root" :class="[`is-${mode}`]">
-    <!-- Print-only official TPQ Amanah Kop Surat (A4 Portrait) -->
-    <header class="kal-print-kop" aria-hidden="true">
-      <div class="kal-print-kop-row">
-        <img :src="logoUrl" alt="TPQ Amanah" class="kal-print-logo" />
-        <div class="kal-print-kop-text">
-          <p class="kal-print-org">TAMAN PENDIDIKAN AL-QUR'AN (TPQ) AMANAH</p>
-          <h1 class="kal-print-title">Kalender Pendidikan &amp; Agenda TPQ Amanah Tahun {{ activeYear }}</h1>
-          <p class="kal-print-addr">
-            Jl. Kertanegara No. 20, Sawotratap, Kec. Gedangan, Kab. Sidoarjo &middot; NSPQ 411235151939
-          </p>
+    <!-- ==================== PRINT-ONLY 1-PAGE A4 LANDSCAPE MASTER SHEET ==================== -->
+    <section class="kal-print-sheet" aria-hidden="true">
+      <!-- Kop + Effective Days KPIs -->
+      <header class="kp-head">
+        <div class="kp-brand">
+          <img :src="logoUrl" alt="TPQ Amanah" class="kp-logo" />
+          <div>
+            <p class="kp-org">TAMAN PENDIDIKAN AL-QUR'AN (TPQ) AMANAH SAWOTRATAP</p>
+            <h1 class="kp-title">Kalender Pendidikan &amp; Agenda TPQ Amanah Tahun {{ activeYear }}</h1>
+            <p class="kp-addr">
+              Jl. Kertanegara No. 20, Sawotratap, Kec. Gedangan, Kab. Sidoarjo &middot; NSPQ 411235151939 &middot; 5 Hari Mengaji (Senin–Jumat)
+            </p>
+          </div>
+        </div>
+
+        <div class="kp-kpis">
+          <div class="kp-kpi">
+            <span>Smt 1 (Jan–Jun)</span>
+            <strong>{{ printMatrix.heSemester1 }} hari</strong>
+          </div>
+          <div class="kp-kpi">
+            <span>Smt 2 (Jul–Des)</span>
+            <strong>{{ printMatrix.heSemester2 }} hari</strong>
+          </div>
+          <div class="kp-kpi is-total">
+            <span>Hari Efektif {{ activeYear }}</span>
+            <strong>{{ printMatrix.heTotal }} hari</strong>
+          </div>
+        </div>
+      </header>
+
+      <div class="kp-rule"></div>
+
+      <!-- 12 Months × 31 Days Matrix -->
+      <table class="kp-matrix">
+        <thead>
+          <tr>
+            <th class="kp-col-month">Bulan</th>
+            <th v-for="d in 31" :key="`th-${d}`" class="kp-col-day">{{ d }}</th>
+            <th class="kp-col-he" title="Hari Efektif KBM">HE</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="m in printMatrix.months"
+            :key="m.monthKey"
+            :class="{ 'kp-smt-split': m.index === 6 }"
+          >
+            <th class="kp-month-cell">
+              <span>{{ m.name }}</span>
+              <span v-if="m.hasTentative" class="kp-tent-dot" title="Ada agenda tentatif">•</span>
+            </th>
+            <td
+              v-for="c in m.cells"
+              :key="`${m.monthKey}-${c.day}`"
+              class="kp-cell"
+              :class="`t-${c.tone}`"
+            >
+              <template v-if="c.valid">
+                <span v-if="c.code" class="kp-code">{{ c.code }}</span>
+                <span v-else-if="c.isEffective" class="kp-eff-dot">·</span>
+              </template>
+            </td>
+            <td class="kp-he-cell">{{ m.effectiveDays }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Bottom 3-Column Reference & Sign-Off Area -->
+      <div class="kp-bottom">
+        <!-- Col 1: Legend & Live Class Assignments -->
+        <div class="kp-col kp-col-left">
+          <div class="kp-box">
+            <h2 class="kp-box-title">Keterangan Warna &amp; Kode</h2>
+            <div class="kp-legend-grid">
+              <span><i class="kp-sw t-effective">·</i> Hari KBM Efektif</span>
+              <span><i class="kp-sw t-weekend"></i> Akhir Pekan</span>
+              <span><i class="kp-sw t-rose">L</i> Libur Nasional / TPQ</span>
+              <span><i class="kp-sw t-amber">U</i> Ujian / Munaqosyah</span>
+              <span><i class="kp-sw t-teal">P</i> PHBI &amp; Keagamaan</span>
+              <span><i class="kp-sw t-emerald">M</i> Masuk Aktif KBM</span>
+              <span><i class="kp-sw t-indigo">R</i> Rapor &amp; Evaluasi</span>
+              <span><i class="kp-sw t-sky">B</i> Pendaftaran (PSB)</span>
+              <span v-if="mode === 'staff'"><i class="kp-sw t-slate">I</i> Internal Asatidz</span>
+              <span><i class="kp-tent-dot-swatch">•</i> Ada agenda tentatif</span>
+            </div>
+            <p class="kp-note-flex">{{ legendText }}</p>
+          </div>
+
+          <div v-if="classAssignments.length" class="kp-box">
+            <h2 class="kp-box-title">Pengampu Jilid &amp; Marhalah</h2>
+            <div class="kp-guru-grid">
+              <div v-for="cls in classAssignments" :key="`p-cls-${cls.classId}`" class="kp-guru-row">
+                <strong>{{ cls.label }}</strong>
+                <span>{{ cls.teachers.length ? cls.teachers.join(", ") : "Menyusul" }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 2: Concise Agenda TPQ + Libur Nasional/TPQ -->
+        <div class="kp-col kp-col-mid">
+          <div class="kp-box kp-box-fill">
+            <h2 class="kp-box-title">Agenda TPQ Tahun {{ activeYear }}</h2>
+            <ul v-if="printMatrix.tpqAgendas.length" class="kp-agenda-cols">
+              <li v-for="ev in printMatrix.tpqAgendas.slice(0, 18)" :key="`p-ag-${ev.id}`">
+                <strong class="kp-ag-when">{{ compactPrintWhen(ev) }}</strong>
+                <span class="kp-ag-title">{{ ev.title }}</span>
+                <em v-if="ev.status === 'tentative'" class="kp-ag-tag">(Tentatif)</em>
+              </li>
+            </ul>
+            <p v-else class="kp-empty-line">Belum ada agenda TPQ terjadwal untuk tahun {{ activeYear }}.</p>
+
+            <h2 class="kp-box-title kp-sub-mt">Hari Libur Nasional &amp; Libur TPQ</h2>
+            <ul v-if="printMatrix.holidays.length" class="kp-holiday-cols">
+              <li v-for="hl in printMatrix.holidays.slice(0, 24)" :key="`p-hl-${hl.id}`">
+                <strong>{{ compactPrintWhen(hl) }}</strong> · {{ hl.title }}
+              </li>
+            </ul>
+            <p v-else class="kp-empty-line">Tidak ada hari libur tercatat.</p>
+
+            <template v-if="mode === 'wali' && printMatrix.attendanceNotes.length">
+              <h2 class="kp-box-title kp-sub-mt">Catatan Izin / Sakit / Alfa Ananda</h2>
+              <ul class="kp-holiday-cols">
+                <li v-for="att in printMatrix.attendanceNotes.slice(0, 8)" :key="`p-att-${att.id}`">
+                  <strong>{{ compactPrintWhen(att) }}</strong> · {{ att.title }}
+                </li>
+              </ul>
+            </template>
+          </div>
+        </div>
+
+        <!-- Col 3: Schedule + Kepala TPQ Sign-off -->
+        <div class="kp-col kp-col-right">
+          <div class="kp-box">
+            <h2 class="kp-box-title">Jadwal Mengaji Rutin</h2>
+            <ul class="kp-sched">
+              <li><strong>Sesi Sore:</strong> 15:30–17:00 WIB</li>
+              <li><strong>Sesi Malam:</strong> 18:00–19:30 WIB</li>
+              <li><strong>Sen–Rab &amp; Jum:</strong> At-Tartil</li>
+              <li><strong>Kamis Malam:</strong> Yasin &amp; Tahlil</li>
+            </ul>
+          </div>
+
+          <div class="kp-sign-box">
+            <p class="kp-sign-place">Sidoarjo, {{ printedAtLabel }}</p>
+            <p class="kp-sign-role">Mengetahui, Kepala TPQ Amanah</p>
+            <div class="kp-sign-area">
+              <svg
+                v-if="mode === 'staff' && kepalaInfo?.signature?.d"
+                class="kp-sign-svg"
+                :viewBox="`0 0 ${kepalaInfo.signature.w || 300} ${kepalaInfo.signature.h || 150}`"
+                aria-label="Tanda tangan Kepala TPQ Amanah"
+              >
+                <path
+                  :d="kepalaInfo.signature.d"
+                  fill="none"
+                  stroke="#0b2e21"
+                  stroke-width="2.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <p class="kp-sign-name">( {{ kepalaInfo?.name || "Ustadz Riski" }} )</p>
+          </div>
         </div>
       </div>
-      <div class="kal-print-rule"></div>
-    </header>
+
+      <footer class="kp-foot">
+        <span>tpqamanahsawotratap.com/kalender</span>
+        <span>Kalender Pendidikan &amp; Agenda TPQ Amanah Sawotratap Tahun {{ activeYear }}</span>
+      </footer>
+    </section>
+
+    <!-- ==================== INTERACTIVE SCREEN UI ==================== -->
+    <div class="kal-screen-ui no-print">
 
     <!-- Page Header (optional when parent page renders its own hero, e.g. /kalender) -->
     <section v-if="!hidePageHeader" class="kal-head no-print">
@@ -632,11 +795,7 @@
       </section>
     </template>
 
-    <!-- Print Footer -->
-    <footer class="kal-print-foot" aria-hidden="true">
-      <p>Dicetak dari Sistem Informasi TPQ Amanah Sawotratap &middot; {{ printedAtLabel }}</p>
-      <p>Sesi Sore: 15:30–17:00 WIB &middot; Sesi Malam: 18:00–19:30 WIB (Kamis Malam: Yasin &amp; Tahlil)</p>
-    </footer>
+    </div>
 
     <!-- MODAL 1: Detail & Diskusi / Catatan Persiapan -->
     <Teleport to="body">
@@ -1033,6 +1192,7 @@ import {
   STATUS_META,
   VISIBILITY_META,
   WEEKDAY_LABELS_ID,
+  buildAnnualPrintMatrix,
   buildMonthGrid,
   defaultKalenderYear,
   eventsOnDate,
@@ -1083,6 +1243,7 @@ const selectedChildId = ref("all");
 const showIzinSakitAlfa = ref(true);
 const showHadir = ref(false);
 const classAssignments = ref([]);
+const kepalaInfo = ref({ name: "Ustadz Riski", signature: null });
 const summary = ref({});
 
 const semester = ref("all");
@@ -1222,6 +1383,27 @@ const printedAtLabel = computed(() =>
   }),
 );
 
+const printMatrix = computed(() =>
+  buildAnnualPrintMatrix(activeYear.value, combinedCalendarEvents.value),
+);
+
+function compactPrintWhen(ev) {
+  if (ev?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+    const sd = Number(ev.startDate.slice(8, 10));
+    const sm = SHORT_MONTHS_ID[Number(ev.startDate.slice(5, 7)) - 1] || "";
+    if (ev.endDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.endDate) && ev.endDate > ev.startDate) {
+      const ed = Number(ev.endDate.slice(8, 10));
+      const em = SHORT_MONTHS_ID[Number(ev.endDate.slice(5, 7)) - 1] || "";
+      return sm === em ? `${sd}–${ed} ${sm}` : `${sd} ${sm}–${ed} ${em}`;
+    }
+    return `${sd} ${sm}`;
+  }
+  if (ev?.targetMonth && /^\d{4}-\d{2}$/.test(ev.targetMonth)) {
+    return SHORT_MONTHS_ID[Number(ev.targetMonth.slice(5, 7)) - 1] || "Menyusul";
+  }
+  return "Menyusul";
+}
+
 function monthHasEvent(monthIdx) {
   const mk = `${activeYear.value}-${String(monthIdx + 1).padStart(2, "0")}`;
   return filteredEvents.value.some((ev) => ev.targetMonth === mk);
@@ -1260,6 +1442,7 @@ async function fetchCalendar() {
     classAssignments.value = Array.isArray(data?.classAssignments)
       ? data.classAssignments
       : [];
+    kepalaInfo.value = data?.kepala || { name: "Ustadz Riski", signature: null };
     summary.value = data?.summary || {};
     if (selectedEvent.value) {
       const fresh = events.value.find((e) => e.id === selectedEvent.value.id);
@@ -1590,10 +1773,17 @@ onMounted(() => {
 .kal-root {
   max-width: 1120px;
   margin-inline: auto;
+  color: #0b2e21;
+}
+
+.kal-screen-ui {
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
-  color: #0b2e21;
+}
+
+.kal-print-sheet {
+  display: none;
 }
 
 /* Header */
@@ -3097,128 +3287,451 @@ onMounted(() => {
   }
 }
 
-/* A4 Portrait Print Styling */
+/* ==================== 1-PAGE A4 LANDSCAPE PRINT STYLING ==================== */
 @media print {
   @page {
-    size: A4 portrait;
-    margin: 12mm;
+    size: A4 landscape;
+    margin: 7.5mm 8mm;
   }
 
-  .no-print {
+  .no-print,
+  .kal-screen-ui {
     display: none !important;
   }
 
-  .print-only-list {
-    display: block !important;
-  }
-
   .kal-root {
-    max-width: none;
-    gap: 0.75rem;
-    color: #000;
+    max-width: none !important;
+    margin: 0 !important;
+    color: #0b2e21;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  .kal-print-kop {
-    display: block;
+  .kal-print-sheet {
+    display: flex !important;
+    flex-direction: column;
+    gap: 5.5px;
+    width: 100%;
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  .kal-print-kop-row {
+  .kp-head {
     display: flex;
     align-items: center;
-    gap: 12px;
-  }
-
-  .kal-print-logo {
-    width: 50px;
-    height: 50px;
-    object-fit: contain;
-  }
-
-  .kal-print-org {
-    margin: 0;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: #064e3b;
-  }
-
-  .kal-print-title {
-    margin: 2px 0;
-    font-size: 16px;
-    font-weight: 800;
-    color: #000;
-  }
-
-  .kal-print-addr {
-    margin: 0;
-    font-size: 10px;
-    color: #374151;
-  }
-
-  .kal-print-rule {
-    margin-top: 8px;
-    border-top: 2px solid #064e3b;
-    border-bottom: 1px solid #b47b16;
-    height: 3px;
-  }
-
-  .kal-print-subhead {
-    display: block;
-    margin: 0;
-    padding: 6px 10px;
-    font-size: 11px;
-    font-weight: 800;
-    background: #f3f7f5;
-    border-bottom: 1px solid #cbd5e1;
-  }
-
-  .kal-classes-grid {
-    display: grid !important;
-    grid-template-columns: repeat(7, 1fr) !important;
-    padding: 6px 8px;
-    gap: 4px;
-  }
-
-  .kal-class-item {
-    padding: 4px;
-    border: 1px solid #cbd5e1;
-  }
-
-  .kal-legend {
-    padding: 6px 10px;
-    font-size: 10.5px;
-    border: 1px solid #94a3b8;
-    background: #f8fafc;
-  }
-
-  .kal-month-block {
-    break-inside: avoid;
-    border: 1px solid #94a3b8;
-    border-radius: 6px;
-  }
-
-  .kal-month-block-head {
-    padding: 5px 10px;
-    background: #f1f5f9;
-  }
-
-  .kal-agenda-item {
-    padding: 6px 10px;
-    break-inside: avoid;
-  }
-
-  .kal-print-foot {
-    display: flex;
     justify-content: space-between;
-    margin-top: 8px;
-    padding-top: 6px;
-    border-top: 1px solid #cbd5e1;
-    font-size: 9.5px;
+    gap: 10px;
+  }
+
+  .kp-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .kp-logo {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+
+  .kp-org {
+    margin: 0;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    color: #065f46;
+  }
+
+  .kp-title {
+    margin: 1px 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: #052e20;
+    line-height: 1.15;
+  }
+
+  .kp-addr {
+    margin: 0;
+    font-size: 8px;
     color: #475569;
   }
 
-  .kal-print-foot p {
+  .kp-kpis {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .kp-kpi {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    text-align: center;
+    min-width: 72px;
+  }
+
+  .kp-kpi.is-total {
+    border-color: #065f46;
+    background: #ecfdf5;
+  }
+
+  .kp-kpi span {
+    display: block;
+    font-size: 7px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+  }
+
+  .kp-kpi strong {
+    display: block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #053323;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kp-rule {
+    border-top: 2px solid #064e3b;
+    border-bottom: 1px solid #d4a017;
+    height: 2.5px;
+  }
+
+  /* 12 × 31 Matrix */
+  .kp-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kp-matrix th,
+  .kp-matrix td {
+    border: 0.6px solid #cbd5e1;
+    text-align: center;
+    padding: 0;
+    height: 17.5px;
+    line-height: 1;
+  }
+
+  .kp-matrix thead th {
+    background: #064e3b;
+    color: #ffffff;
+    font-size: 7.5px;
+    font-weight: 800;
+    height: 18px;
+    border-color: #064e3b;
+  }
+
+  .kp-col-month {
+    width: 66px;
+    text-align: left !important;
+    padding-left: 6px !important;
+  }
+
+  .kp-col-he {
+    width: 24px;
+    background: #053323 !important;
+  }
+
+  .kp-month-cell {
+    text-align: left !important;
+    padding: 0 5px !important;
+    font-size: 8px;
+    font-weight: 800;
+    color: #0b2e21;
+    background: #f8fbf9;
+    white-space: nowrap;
+  }
+
+  .kp-tent-dot {
+    color: #d97706;
+    margin-left: 2px;
+    font-size: 10px;
+    line-height: 0;
+  }
+
+  .kp-smt-split th,
+  .kp-smt-split td {
+    border-top: 1.5px solid #b47b16 !important;
+  }
+
+  .kp-cell {
+    font-size: 7.5px;
+    font-weight: 800;
+  }
+
+  .kp-code {
+    display: inline-block;
+    font-size: 7.5px;
+    font-weight: 800;
+  }
+
+  .kp-eff-dot {
+    color: #cbd5e1;
+    font-size: 10px;
+  }
+
+  .kp-he-cell {
+    font-size: 8px;
+    font-weight: 800;
+    color: #064e3b;
+    background: #f0fdf4;
+  }
+
+  /* Pastel Cell Tones */
+  .t-invalid {
+    background: #e2e8f0;
+  }
+  .t-effective {
+    background: #ffffff;
+  }
+  .t-weekend {
+    background: #f1f5f9;
+  }
+  .t-sunday {
+    background: #fef2f2;
+  }
+  .t-rose {
+    background: #ffe4e6;
+    color: #9f1239;
+  }
+  .t-amber {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .t-teal {
+    background: #ccfbf1;
+    color: #115e59;
+  }
+  .t-emerald {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  .t-indigo {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+  .t-sky {
+    background: #e0f2fe;
+    color: #075985;
+  }
+  .t-slate {
+    background: #e2e8f0;
+    color: #334155;
+  }
+
+  /* Bottom 3-Column Area */
+  .kp-bottom {
+    display: grid;
+    grid-template-columns: 27% 52% 21%;
+    gap: 6px;
+    align-items: stretch;
+  }
+
+  .kp-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .kp-box {
+    border: 0.7px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 5.5px 7px;
+    background: #ffffff;
+  }
+
+  .kp-box-fill {
+    flex: 1;
+  }
+
+  .kp-box-title {
+    margin: 0 0 4px;
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #064e3b;
+    border-bottom: 0.6px solid #e2e8f0;
+    padding-bottom: 2px;
+  }
+
+  .kp-sub-mt {
+    margin-top: 5.5px;
+  }
+
+  .kp-legend-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5px 5px;
+    font-size: 7.3px;
+    color: #1e293b;
+  }
+
+  .kp-legend-grid span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .kp-sw {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 11px;
+    border-radius: 2.5px;
+    border: 0.5px solid #94a3b8;
+    font-style: normal;
+    font-size: 6.8px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .kp-tent-dot-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 11px;
+    color: #d97706;
+    font-style: normal;
+    font-size: 13px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .kp-note-flex {
+    margin: 4.5px 0 0;
+    padding-top: 3.5px;
+    border-top: 0.6px dashed #cbd5e1;
+    font-size: 7px;
+    line-height: 1.3;
+    color: #334155;
+    font-style: italic;
+  }
+
+  .kp-guru-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+  }
+
+  .kp-guru-row {
+    font-size: 7.2px;
+    line-height: 1.25;
+    color: #1e293b;
+  }
+
+  .kp-guru-row strong {
+    color: #064e3b;
+    margin-right: 3px;
+  }
+
+  .kp-agenda-cols,
+  .kp-holiday-cols {
+    list-style: none;
     margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 10px;
+    font-size: 7.3px;
+    line-height: 1.28;
+    color: #1e293b;
+  }
+
+  .kp-ag-when {
+    color: #064e3b;
+    margin-right: 3px;
+    white-space: nowrap;
+  }
+
+  .kp-ag-tag {
+    color: #92400e;
+    font-style: normal;
+    font-size: 6.8px;
+    margin-left: 2px;
+  }
+
+  .kp-empty-line {
+    margin: 0;
+    font-size: 7.2px;
+    color: #64748b;
+  }
+
+  .kp-sched {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5px;
+    font-size: 7.4px;
+    line-height: 1.3;
+    color: #1e293b;
+  }
+
+  .kp-sched strong {
+    color: #064e3b;
+  }
+
+  .kp-sign-box {
+    flex: 1;
+    border: 0.7px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 6px 7px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .kp-sign-place,
+  .kp-sign-role {
+    margin: 0;
+    font-size: 7.4px;
+    color: #334155;
+  }
+
+  .kp-sign-role {
+    font-weight: 700;
+    color: #0b2e21;
+  }
+
+  .kp-sign-area {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .kp-sign-svg {
+    height: 34px;
+    width: auto;
+    max-width: 110px;
+  }
+
+  .kp-sign-name {
+    margin: 0;
+    font-size: 8px;
+    font-weight: 800;
+    color: #053323;
+  }
+
+  .kp-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 7px;
+    color: #64748b;
+    padding-top: 2px;
   }
 }
 </style>
