@@ -23,6 +23,35 @@
         </div>
       </section>
 
+      <router-link to="/wali/kalender" class="kalender-shortcut">
+        <div class="kalender-shortcut-top">
+          <span class="kalender-shortcut-icon" aria-hidden="true">
+            <LineIcon name="calendar" :size="19" />
+          </span>
+          <span class="kalender-shortcut-text">
+            <strong>Kalender TPQ &amp; Kehadiran</strong>
+            <small>Jadwal masuk aktif, ujian, PHBI, hari libur, &amp; izin ananda</small>
+          </span>
+          <svg class="kalender-shortcut-go" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+        </div>
+        <div v-if="waliUpcomingAgenda.length || waliUpcomingIzin.length" class="kalender-shortcut-feed">
+          <span
+            v-for="ev in waliUpcomingAgenda"
+            :key="ev.id"
+            class="kalender-chip"
+          >
+            <strong>{{ ev.whenShort }}</strong> · {{ ev.title }}
+          </span>
+          <span
+            v-for="iz in waliUpcomingIzin"
+            :key="iz.id"
+            class="kalender-chip is-izin"
+          >
+            <strong>{{ iz.statusLabel }} terjadwal:</strong> {{ iz.santriName.split(' ')[0] }} ({{ iz.whenShort }})
+          </span>
+        </div>
+      </router-link>
+
       <!-- what is new for this parent: one line (the newest) to its topic in Panduan; closed for good with the cross -->
       <div v-if="newFeatures.length && santri.length" class="new-feat">
         <router-link :to="{ path: '/wali/panduan', query: { topik: newFeatures.length > 1 ? 'baru' : newFeatures[0].topics.wali } }" class="new-feat-link">
@@ -319,6 +348,7 @@ import { releaseTitle } from '@/content/panduan'
 import { useWaliPanduan } from '@/composables/useWaliPanduan'
 import LineIcon from '@/components/LineIcon.vue'
 import { homeActivities } from '@/utils/waliActivities'
+import { countdownLabel, pickRollingAgendaItems, wibTodayIso } from '@/utils/kalenderHelpers'
 
 // shown at once from the last visit (this phone), refreshed in the background (utils/waliCache.js)
 const me = useWaliResource(() => WALI_KEYS.me, () => waliFetch.me())
@@ -333,6 +363,29 @@ const holidayDate = (date) => holidayDateFormatter.format(new Date(`${date}T12:0
 const regs = useWaliResource(() => WALI_KEYS.regs, () => waliFetch.regs())
 const feedbacks = useWaliResource(() => WALI_KEYS.feedback, () => waliFetch.feedback())
 const saveError = ref('')
+const kalenderPreview = useWaliResource(() => WALI_KEYS.kalenderPreview, () => waliFetch.kalenderPreview())
+const waliUpcomingAgenda = computed(() => {
+  const todayIso = wibTodayIso()
+  const events = kalenderPreview.data.value?.events || []
+  return pickRollingAgendaItems(events, todayIso, { limit: 2, includeNational: false }).map((ev) => ({
+    id: ev.id,
+    title: ev.title,
+    whenShort: countdownLabel(ev, todayIso),
+  }))
+})
+const waliUpcomingIzin = computed(() => {
+  const todayIso = wibTodayIso()
+  const attendance = kalenderPreview.data.value?.attendance || []
+  return attendance
+    .filter((a) => (a.status === 'izin' || a.status === 'sakit') && a.date >= todayIso)
+    .slice(0, 2)
+    .map((a) => ({
+      id: a.id,
+      santriName: a.santriName,
+      statusLabel: a.statusLabel,
+      whenShort: countdownLabel({ startDate: a.date }, todayIso),
+    }))
+})
 const loading = computed(() => me.loading.value)
 const loadError = computed(() => saveError.value || me.error.value)
 const wali = computed(() => me.data.value?.wali || null)
@@ -589,6 +642,93 @@ onMounted(() => refreshAnnouncements())
 }
 
 /* Multi-child quick jumps */
+.kalender-shortcut {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 59, 42, 0.14);
+  background: #ffffff;
+  color: var(--w-ink);
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.kalender-shortcut-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.kalender-shortcut-feed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(11, 59, 42, 0.08);
+}
+
+.kalender-chip {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f3f9f6;
+  border: 1px solid rgba(6, 95, 70, 0.15);
+  color: #0b3b2a;
+}
+
+.kalender-chip.is-izin {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  color: #075985;
+}
+
+.kalender-shortcut:active,
+.kalender-shortcut:hover {
+  background: #f3f9f6;
+  border-color: rgba(6, 95, 70, 0.35);
+}
+
+.kalender-shortcut-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #e7f4ee;
+  color: #065f46;
+  flex-shrink: 0;
+}
+
+.kalender-shortcut-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.kalender-shortcut-text strong {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #053323;
+}
+
+.kalender-shortcut-text small {
+  font-size: 0.77rem;
+  color: #466559;
+  line-height: 1.3;
+}
+
+.kalender-shortcut-go {
+  color: #065f46;
+  flex-shrink: 0;
+}
+
 .ananda-head {
   margin-top: 18px;
 }

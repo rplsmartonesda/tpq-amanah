@@ -7,6 +7,7 @@ import { prefetch, invalidate } from '@/utils/waliCache'
 // pages showing it ask again at once, the others on their next visit. One hook here instead of one per page.
 const MUTATIONS = [
   { re: /^\/?wali\/(santri\/[^/]+\/izin|izin\/)/, keys: () => ['me', 'izin:*', 'progress:*'] },
+  { re: /^\/?wali\/(santri\/[^/]+\/izin|izin\/)/, keys: () => ['kalenderPreview'] },
   { re: /^\/?wali\/santri\/[^/]+\/absen-reports/, keys: () => ['reports:*'] },
   // Kartu Prestasi: a paraf changes the card and the badge on Beranda; a new signature changes how parafs look
   { re: /^\/?wali\/santri\/[^/]+\/prestasi/, keys: () => ['prestasi:*', 'me'] },
@@ -43,6 +44,7 @@ export const WALI_KEYS = {
   announcements: 'announcements',
   izin: (santriId) => `izin:${santriId}`,
   holidays: 'holidays',
+  kalenderPreview: 'kalenderPreview',
   progress: (santriId, month = '') => `progress:${santriId}:${month || 'now'}`,
   reports: (santriId) => `reports:${santriId}`,
   rapor: (santriId) => `rapor:${santriId}`,
@@ -60,6 +62,17 @@ export const waliFetch = {
   announcements: () => get('/wali-announcements/mine').then((d) => (Array.isArray(d) ? d : [])),
   izin: (santriId) => get(`/wali/santri/${santriId}/izin`),
   holidays: () => get('/wali/holidays'),
+  kalenderPreview: async () => {
+    const wibNow = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10)
+    const curYear = Number(wibNow.slice(0, 4)) || 2026
+    const curMonth = Number(wibNow.slice(5, 7)) || 1
+    const years = curMonth >= 11 ? [curYear, curYear + 1] : [curYear]
+    const list = await Promise.all(years.map((year) => get('/kalender/wali', { year }).catch(() => null)))
+    return {
+      events: list.flatMap((d) => (Array.isArray(d?.events) ? d.events : [])),
+      attendance: list.flatMap((d) => (Array.isArray(d?.attendance) ? d.attendance : [])),
+    }
+  },
   progress: (santriId, month = '') => get(`/wali/santri/${santriId}/progress`, month ? { month } : null),
   reports: (santriId) => get(`/wali/santri/${santriId}/absen-reports`),
   rapor: (santriId) => get(`/wali/santri/${santriId}/rapor`),
@@ -75,6 +88,7 @@ const PAGE_CHUNKS = [
   () => import('@/views/wali/WaliIzin.vue'),
   () => import('@/views/wali/WaliIzinPick.vue'),
   () => import('@/views/wali/WaliPengumuman.vue'),
+  () => import('@/views/wali/WaliKalenderView.vue'),
   () => import('@/views/wali/WaliAkun.vue'),
   () => import('@/views/wali/WaliRapor.vue'),
   () => import('@/views/wali/WaliPrestasi.vue'),

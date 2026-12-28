@@ -135,6 +135,9 @@
 
       <!-- ===== side column: stays in view while the main column scrolls (wide screens) ===== -->
       <div ref="sideEl" class="ad-col ad-side" :style="{ '--side-top': `${sideTop}px` }">
+        <!-- Kalender berjalan: 7-day rolling week + upcoming TPQ agendas + guru proposals -->
+        <KalenderMiniWidget is-admin :today="d.today.date" />
+
         <!-- 3. santri -->
         <section class="ad-card" aria-labelledby="ad-santri">
           <div class="ad-title-row">
@@ -218,6 +221,7 @@ import PjMissingCard from '@/components/absen/PjMissingCard.vue'
 import JilidStats from '@/components/stats/JilidStats.vue'
 import OftenAlfa from '@/components/stats/OftenAlfa.vue'
 import LongAbsent from '@/components/stats/LongAbsent.vue'
+import KalenderMiniWidget from '@/components/kalender/KalenderMiniWidget.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const SESI = [

@@ -138,6 +138,9 @@
           </template>
           <router-link to="/dashboard/santri" class="gd-link gd-jilid-link">Lihat data santri ›</router-link>
         </section>
+
+        <!-- 6. rolling calendar & upcoming TPQ agendas -->
+        <KalenderMiniWidget :today="d.today.date" :izin-items="d.izin || []" />
       </div>
     </div>
   </div>
@@ -152,6 +155,7 @@ import PjMissingCard from '@/components/absen/PjMissingCard.vue'
 import JilidStats from '@/components/stats/JilidStats.vue'
 import OftenAlfa from '@/components/stats/OftenAlfa.vue'
 import LongAbsent from '@/components/stats/LongAbsent.vue'
+import KalenderMiniWidget from '@/components/kalender/KalenderMiniWidget.vue'
 import { useStickySide } from '@/composables/useStickySide'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']

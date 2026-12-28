@@ -1,0 +1,318 @@
+// Shared pure helpers for Kalender TPQ (Kalender Pendidikan & Agenda TPQ Amanah).
+
+export const KALENDER_LEGEND =
+  "Pekan ujian serentak adalah evaluasi berkala; kenaikan jilid individu tetap fleksibel menyesuaikan kesiapan bacaan ananda.";
+
+export const KALENDER_YEARS = [2026, 2027, 2028];
+
+export const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+export const SHORT_MONTHS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+export const WEEKDAY_LABELS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+export const CATEGORY_META = {
+  kbm: { label: "KBM & Masuk Aktif", short: "KBM", tone: "emerald" },
+  ujian: { label: "Ujian & Kenaikan Jilid", short: "Ujian", tone: "amber" },
+  rapor: { label: "Rapor & Evaluasi", short: "Rapor", tone: "indigo" },
+  phbi: { label: "PHBI & Keagamaan", short: "PHBI", tone: "teal" },
+  libur: { label: "Libur TPQ", short: "Libur", tone: "rose" },
+  psb: { label: "Pendaftaran (PSB)", short: "PSB", tone: "sky" },
+  internal: { label: "Internal Asatidz", short: "Internal", tone: "slate" },
+};
+
+export const STATUS_META = {
+  proposed: { label: "Usulan Guru", tone: "amber" },
+  tentative: { label: "Tentatif", tone: "slate" },
+  confirmed: { label: "Resmi", tone: "emerald" },
+  postponed: { label: "Ditunda", tone: "orange" },
+  cancelled: { label: "Dibatalkan", tone: "rose" },
+};
+
+export const VISIBILITY_META = {
+  public: { label: "Publik", desc: "Tampil di Website, Portal Wali, & Dashboard" },
+  wali: { label: "Wali Santri", desc: "Tampil di Portal Wali & Dashboard (tidak publik)" },
+  internal: { label: "Internal Asatidz", desc: "Hanya tampil di Dashboard Admin & Guru" },
+};
+
+export const KBM_IMPACT_META = {
+  normal: { label: "KBM Normal", tone: "emerald" },
+  libur: { label: "KBM Libur", tone: "rose" },
+  pengganti: { label: "Penyesuaian KBM", tone: "amber" },
+};
+
+export function defaultKalenderYear(now = new Date()) {
+  const y = now.getFullYear();
+  if (y <= 2027) return 2027;
+  if (y >= 2028) return 2028;
+  return y;
+}
+
+export function formatMonthHeading(yyyyMm) {
+  if (!/^\d{4}-\d{2}$/.test(String(yyyyMm || ""))) return "Agenda Lainnya";
+  const year = Number(yyyyMm.slice(0, 4));
+  const monthIdx = Number(yyyyMm.slice(5, 7)) - 1;
+  return `${MONTH_NAMES_ID[monthIdx] || ""} ${year}`.trim();
+}
+
+export function formatBadgeDate(ev) {
+  if (ev?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+    const sd = Number(ev.startDate.slice(8, 10));
+    const sm = SHORT_MONTHS_ID[Number(ev.startDate.slice(5, 7)) - 1] || "";
+    if (ev.endDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.endDate) && ev.endDate > ev.startDate) {
+      const ed = Number(ev.endDate.slice(8, 10));
+      const em = SHORT_MONTHS_ID[Number(ev.endDate.slice(5, 7)) - 1] || "";
+      if (sm === em) return { main: `${sd}–${ed}`, sub: sm };
+      return { main: `${sd} ${sm}`, sub: `s/d ${ed} ${em}` };
+    }
+    return { main: String(sd).padStart(2, "0"), sub: sm };
+  }
+  const mIdx = ev?.targetMonth ? Number(ev.targetMonth.slice(5, 7)) - 1 : -1;
+  return { main: "—", sub: SHORT_MONTHS_ID[mIdx] || "Menyusul" };
+}
+
+export function filterKalenderEvents(
+  events = [],
+  { semester = "all", category = "all", statusFilter = "all", showNationalHolidays = true, query = "" } = {},
+) {
+  const q = String(query || "").trim().toLowerCase();
+  return events.filter((ev) => {
+    if (!showNationalHolidays && ev.source === "holiday_national") return false;
+    if (semester === "1" && ev.semester !== 1) return false;
+    if (semester === "2" && ev.semester !== 2) return false;
+    if (category !== "all" && ev.category !== category) return false;
+    if (statusFilter === "proposed" && ev.status !== "proposed") return false;
+    if (q) {
+      const hay = `${ev.title || ""} ${ev.description || ""} ${ev.categoryLabel || ""} ${ev.whenLabel || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function groupEventsByMonth(events = []) {
+  const map = new Map();
+  for (const ev of events) {
+    const key = ev.targetMonth || (ev.startDate ? ev.startDate.slice(0, 7) : `${ev.year || 2027}-01`);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(ev);
+  }
+  return [...map.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([monthKey, items]) => ({
+      monthKey,
+      label: formatMonthHeading(monthKey),
+      items,
+    }));
+}
+
+export function buildMonthGrid(year, monthIndex0) {
+  const first = new Date(Date.UTC(year, monthIndex0, 1));
+  const daysInMonth = new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
+  // Sunday = 0 ... Saturday = 6 (Minggu, Senin, Selasa, Rabu, Kamis, Jumat, Sabtu)
+  const startOffset = first.getUTCDay();
+  const cells = [];
+  for (let i = 0; i < startOffset; i++) {
+    cells.push({ empty: true, key: `pad-start-${i}` });
+  }
+  const mm = String(monthIndex0 + 1).padStart(2, "0");
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dd = String(day).padStart(2, "0");
+    const dateStr = `${year}-${mm}-${dd}`;
+    const dow = new Date(Date.UTC(year, monthIndex0, day)).getUTCDay();
+    cells.push({
+      empty: false,
+      key: dateStr,
+      day,
+      dateStr,
+      isSunday: dow === 0,
+      isWeekend: dow === 0 || dow === 6,
+    });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ empty: true, key: `pad-end-${cells.length}` });
+  }
+  return cells;
+}
+
+export function eventsOnDate(events = [], dateStr) {
+  return events.filter((ev) => {
+    if (!ev.startDate) return false;
+    const end = ev.endDate || ev.startDate;
+    return dateStr >= ev.startDate && dateStr <= end;
+  });
+}
+
+export function pickUpcomingPublicEvents(events = [], todayIso, limit = 4) {
+  const today = String(todayIso || wibTodayIso());
+  const todayMonth = today.slice(0, 7);
+  return events
+    .filter((ev) => {
+      if (ev.source === "holiday_national") return false;
+      if (ev.startDate) return (ev.endDate || ev.startDate) >= today;
+      return (ev.targetMonth || "") >= todayMonth;
+    })
+    .slice(0, limit);
+}
+
+export function wibTodayIso(now = new Date()) {
+  const wib = new Date(now.getTime() + 7 * 3600 * 1000);
+  return wib.toISOString().slice(0, 10);
+}
+
+export function buildCurrentWeekDays(todayIso = wibTodayIso()) {
+  const clean = /^\d{4}-\d{2}-\d{2}$/.test(String(todayIso || "")) ? todayIso : wibTodayIso();
+  const [y, m, d] = clean.split("-").map(Number);
+  const base = new Date(Date.UTC(y, m - 1, d));
+  const dow = base.getUTCDay(); // 0 = Sunday
+  const sundayMs = base.getTime() - dow * 86_400_000;
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(sundayMs + i * 86_400_000);
+    const dateStr = dt.toISOString().slice(0, 10);
+    days.push({
+      dateStr,
+      dayNum: dt.getUTCDate(),
+      dayShort: WEEKDAY_LABELS_ID[i],
+      monthShort: SHORT_MONTHS_ID[dt.getUTCMonth()],
+      isToday: dateStr === clean,
+      isSunday: i === 0,
+      isWeekend: i === 0 || i === 6,
+    });
+  }
+  return days;
+}
+
+export function countdownLabel(ev, todayIso = wibTodayIso()) {
+  const today = String(todayIso || wibTodayIso());
+  if (ev?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+    const end = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
+    if (today >= ev.startDate && today <= end) return "Hari ini";
+    const diff = Math.round(
+      (Date.parse(`${ev.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+    );
+    if (diff === 1) return "Besok";
+    if (diff > 1 && diff <= 14) return `H-${diff}`;
+    const dd = Number(ev.startDate.slice(8, 10));
+    const mm = SHORT_MONTHS_ID[Number(ev.startDate.slice(5, 7)) - 1] || "";
+    return `${dd} ${mm}`;
+  }
+  if (ev?.targetMonth && /^\d{4}-\d{2}$/.test(ev.targetMonth)) {
+    const mm = SHORT_MONTHS_ID[Number(ev.targetMonth.slice(5, 7)) - 1] || "";
+    return `${mm} · Tentatif`;
+  }
+  return "Menyusul";
+}
+
+export function pickRollingAgendaItems(events = [], todayIso = wibTodayIso(), { limit = 4, includeNational = true } = {}) {
+  const today = String(todayIso || wibTodayIso());
+  const todayMonth = today.slice(0, 7);
+  const seen = new Set();
+  const candidates = [];
+
+  for (const ev of events) {
+    if (!ev || seen.has(ev.id)) continue;
+    if (ev.status === "cancelled") continue;
+    if (!includeNational && ev.source === "holiday_national") continue;
+    const isFutureOrActive = ev.startDate
+      ? (ev.endDate || ev.startDate) >= today
+      : (ev.targetMonth || "") >= todayMonth;
+    if (!isFutureOrActive) continue;
+    seen.add(ev.id);
+    candidates.push(ev);
+  }
+
+  candidates.sort((a, b) => {
+    const ka = a.startDate ? `${a.startDate}__0` : `${a.targetMonth || "9999-99"}-99__1`;
+    const kb = b.startDate ? `${b.startDate}__0` : `${b.targetMonth || "9999-99"}-99__1`;
+    return ka.localeCompare(kb);
+  });
+
+  return candidates.slice(0, limit);
+}
+
+export function attendanceTone(status) {
+  return (
+    {
+      hadir: "emerald",
+      izin: "sky",
+      sakit: "amber",
+      alfa: "rose",
+    }[String(status || "").toLowerCase()] || "slate"
+  );
+}
+
+export function toAttendanceCalendarEvent(att) {
+  const tone = attendanceTone(att?.status);
+  const sourceLabel =
+    att?.source === "wali"
+      ? "Diajukan dari Portal Wali"
+      : att?.source === "kbm"
+        ? "Dicatat saat KBM"
+        : "Dicatat di Absen Santri";
+  const dd = Number(String(att?.date || "").slice(8, 10));
+  const mm = SHORT_MONTHS_ID[Number(String(att?.date || "").slice(5, 7)) - 1] || "";
+  const yyyy = String(att?.date || "").slice(0, 4);
+  return {
+    id: att.id,
+    title: `${att.santriName} · ${att.statusLabel}`,
+    description: att.reason
+      ? `Alasan: "${att.reason}" (${att.sesiLabel} · ${sourceLabel})`
+      : `${att.sesiLabel} · ${sourceLabel}`,
+    category: "kehadiran",
+    categoryLabel: `Absen: ${att.statusLabel}`,
+    categoryTone: tone,
+    status: "confirmed",
+    statusLabel: att.statusLabel,
+    visibility: "wali",
+    startDate: att.date,
+    endDate: null,
+    targetMonth: att.targetMonth || String(att.date || "").slice(0, 7),
+    year: Number(yyyy) || defaultKalenderYear(),
+    semester: att.semester || (Number(String(att.date || "").slice(5, 7)) <= 6 ? 1 : 2),
+    kbmImpact: "normal",
+    markAsHoliday: false,
+    whenLabel: dd && mm ? `${dd} ${mm} ${yyyy} · ${att.sesiLabel}` : att.date,
+    source: "child_attendance",
+    isSystemLayer: true,
+    isAttendanceLayer: true,
+    readOnly: true,
+    attendanceMeta: {
+      santriId: att.santriId,
+      santriName: att.santriName,
+      classLabel: att.classLabel || "",
+      status: att.status,
+      statusLabel: att.statusLabel,
+      sesiLabel: att.sesiLabel,
+      source: att.source,
+      sourceLabel,
+      reason: att.reason || "",
+    },
+  };
+}

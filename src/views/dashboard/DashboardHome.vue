@@ -5,6 +5,36 @@
       <p>Selamat datang, {{ user?.displayName }}!</p>
     </header>
 
+    <!-- New feature / Panduan reminder strip (admin & guru, dismissed per device) -->
+    <div v-if="staffNewFeatures.length" class="dash-new-feat" role="status">
+      <router-link
+        :to="{ path: '/dashboard/panduan', query: { topik: staffNewFeatures.length > 1 ? 'baru' : staffNewFeatures[0].topics[staffRole] } }"
+        class="dash-new-feat-link"
+      >
+        <span class="dash-new-feat-icon" aria-hidden="true">
+          <LineIcon name="sparkle" :size="18" />
+        </span>
+        <span class="dash-new-feat-text">
+          <span class="dash-new-feat-title">Baru: {{ releaseTitle(staffNewFeatures[0], staffRole) }}</span>
+          <small>
+            {{
+              staffNewFeatures.length > 1
+                ? `dan ${staffNewFeatures.length - 1} pembaruan lainnya · Buka Panduan`
+                : 'Lihat panduan fitur baru ini →'
+            }}
+          </small>
+        </span>
+      </router-link>
+      <button
+        type="button"
+        class="dash-new-feat-close"
+        aria-label="Tutup pemberitahuan fitur baru"
+        @click="dismissStaffNews"
+      >
+        <LineIcon name="x" :size="16" />
+      </button>
+    </div>
+
     <!-- the admin: what waits, today, and how the TPQ is doing (AdminDashboard.vue); the teachers keep theirs -->
     <AdminDashboard v-if="isAdmin" />
     <template v-else>
@@ -58,7 +88,7 @@
 
 <script setup>
 import { usePendaftaranCount } from '@/composables/usePendaftaranCount'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/services/api'
 import SkeletonLoader from '@/components/SkeletonLoader.vue'
@@ -70,6 +100,7 @@ import { useToast } from '@/composables/useToast'
 import LineIcon from '@/components/LineIcon.vue'
 import { ACCESS_CARDS } from '@/utils/guruRights'
 import { expectCard, rememberCard } from '@/utils/cardMemory'
+import { unseenReleases, markReleasesSeen, releaseTitle } from '@/content/panduan'
 
 const { success, error: showError } = useToast()
 
@@ -77,6 +108,26 @@ const authStore = useAuthStore()
 
 const user = computed(() => authStore.user)
 const isAdmin = computed(() => authStore.isAdmin)
+const staffRole = computed(() => (isAdmin.value ? 'admin' : authStore.isGuru ? 'guru' : ''))
+const staffNewFeatures = ref([])
+
+function refreshStaffNews() {
+  staffNewFeatures.value = staffRole.value ? unseenReleases(staffRole.value) : []
+}
+
+function dismissStaffNews() {
+  if (!staffRole.value || !staffNewFeatures.value.length) return
+  markReleasesSeen(
+    staffRole.value,
+    staffNewFeatures.value.map((r) => r.id),
+  )
+  refreshStaffNews()
+}
+
+refreshStaffNews()
+watch(staffRole, refreshStaffNews)
+onMounted(() => window.addEventListener('panduan-seen', refreshStaffNews))
+onBeforeUnmount(() => window.removeEventListener('panduan-seen', refreshStaffNews))
 const { count: newRegistrations, refresh: refreshRegistrations } = usePendaftaranCount()
 const seesRegistrations = computed(() => isAdmin.value || (authStore.user?.permissions?.features || []).includes('pendaftaran'))
 const regUid = authStore.user?.uid || authStore.user?.id || ''
@@ -706,6 +757,82 @@ button.action-card {
 .savings-action:hover .savings-icon {
   background: var(--lp-gold) !important;
   color: var(--lp-emerald-1) !important;
+}
+
+.dash-new-feat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 123, 22, 0.34);
+  background: linear-gradient(135deg, #fffdf5 0%, #f3faf6 100%);
+  box-shadow: 0 4px 14px rgba(5, 51, 35, 0.06);
+}
+
+.dash-new-feat-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 4px;
+  text-decoration: none;
+  color: #053323;
+}
+
+.dash-new-feat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #92400e;
+  flex-shrink: 0;
+}
+
+.dash-new-feat-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dash-new-feat-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #053323;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-new-feat-text small {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.dash-new-feat-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #5c756b;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dash-new-feat-close:hover {
+  background: rgba(5, 51, 35, 0.08);
+  color: #053323;
 }
 
 @media (prefers-reduced-motion: reduce) {

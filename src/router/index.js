@@ -20,6 +20,11 @@ const routes = [
     component: HomeView,
   },
   {
+    path: "/kalender",
+    name: "KalenderPublic",
+    component: () => import("../views/KalenderPublicView.vue"),
+  },
+  {
     path: "/dokumentasi",
     name: "GalleryArchive",
     component: () => import("../views/GalleryArchiveView.vue"),
@@ -357,6 +362,12 @@ const routes = [
         meta: { role: "admin", feature: "wa-log" },
       },
       {
+        path: "kalender",
+        name: "KalenderDashboard",
+        component: () => import("../views/dashboard/KalenderDashboardView.vue"),
+        meta: { role: ["admin", "guru"] },
+      },
+      {
         path: "kegiatan",
         name: "Kegiatan",
         component: () => import("../views/dashboard/guru/KegiatanView.vue"),
@@ -451,6 +462,7 @@ const routes = [
       { path: "santri/:santriId", name: "WaliSantriForm", component: () => import("../views/wali/WaliSantriForm.vue"), meta: { hideNav: true } },
       { path: "izin", name: "WaliIzinPick", component: () => import("../views/wali/WaliIzinPick.vue") },
       { path: "pengumuman", name: "WaliPengumuman", component: () => import("../views/wali/WaliPengumuman.vue") },
+      { path: "kalender", name: "WaliKalender", component: () => import("../views/wali/WaliKalenderView.vue") },
       { path: "akun", name: "WaliAkun", component: () => import("../views/wali/WaliAkun.vue") },
       { path: "masukan", name: "WaliMasukan", component: () => import("../views/wali/WaliMasukan.vue") },
       { path: "santri/:santriId/progres", name: "WaliProgress", component: () => import("../views/wali/WaliProgress.vue") },

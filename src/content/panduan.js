@@ -17,6 +17,31 @@ export const ROLE_LABEL = { admin: 'Admin', guru: 'Guru', operator_ypay: 'Operat
 // newest first. topics: the guide topic of each role that explains it
 export const RELEASES = [
   {
+    id: '2026-12-kalender',
+    date: '2026-12-28',
+    title: 'Kalender TPQ: agenda tahunan bersama, pembagian kelas & pengingat H-3',
+    titles: { wali: 'Kalender TPQ hadir di portal' },
+    roles: ['admin', 'guru', 'wali'],
+    topics: { admin: 'kalender-tpq', guru: 'kalender-tpq', wali: 'kalender-wali' },
+    points: {
+      admin: [
+        'Kelola agenda tahunan (pasti atau tentatif per bulan), tinjau & tetapkan usulan guru dengan kabar WhatsApp otomatis',
+        'Hari libur nasional, libur khusus TPQ, kegiatan/munaqosyah, dan pembagian pengampu jilid tampil otomatis',
+        'Sinkronkan agenda libur langsung ke Absensi & LPJ, aktifkan pengingat otomatis H-3, serta cetak A4 berkop TPQ',
+      ],
+      guru: [
+        'Lihat jadwal tahunan TPQ (Daftar & Grid Bulanan) serta pembagian pengampu jilid terbaru',
+        'Usulkan agenda kegiatan baru lewat "+ Usulkan Agenda" — Admin langsung dikabari lewat WhatsApp dan hasil penetapan dikirim balik ke Antum',
+        'Tulis "Catatan Persiapan & Diskusi Asatidz" pada tiap agenda (bersifat internal, tidak tampil di publik atau wali)',
+      ],
+      wali: [
+        'Lihat jadwal masuk aktif, pekan ujian kenaikan jilid, rapor, PHBI, dan hari libur TPQ langsung dari Beranda',
+        'Terintegrasi dengan kehadiran & izin ananda (termasuk izin yang sudah Ayah/Bunda ajukan dan pilihan kakak-beradik)',
+        'Tampilan ramah HP (daftar & kalender bulanan mulai hari Minggu) plus tombol "Cetak A4"',
+      ],
+    },
+  },
+  {
     id: '2026-12-sinergi-ypay',
     date: '2026-12-25',
     title: 'Panduan lengkap Sinergi YPAY, pengajuan santri baru & rekap SPP Excel',
@@ -617,6 +642,31 @@ const LPJ_ADMIN = {
   ],
 }
 
+const KALENDER_TPQ = {
+  id: 'kalender-tpq',
+  title: 'Kalender TPQ (agenda bersama & pengingat H-3)',
+  summary: 'Jadwal tahunan KBM, pekan ujian kenaikan jilid, rapor, PHBI, pembagian pengampu kelas, dan hari libur TPQ yang disusun bersama asatidz.',
+  flow: [
+    by('Guru', 'Usulkan agenda atau tulis catatan persiapan'),
+    by('Admin', 'Tinjau & tetapkan (resmi atau tentatif)'),
+    by('Sistem', 'Kabar WA ke pengusul & pengingat otomatis H-3'),
+    by('Wali & Publik', 'Melihat jadwal resmi di /kalender & Portal Wali'),
+  ],
+  steps: [
+    'Buka menu Kalender TPQ. Pilih tahun (2026–2028), filter semester 1/2, kategori, atau ganti tampilan Daftar / Bulanan.',
+    'Bagian "Pembagian Kelas & Pengampu Jilid" otomatis membaca data pengajar aktif sehingga perubahan rolling guru langsung terlihat.',
+    'Guru dapat menekan "+ Usulkan Agenda" untuk mengusulkan tanggal kegiatan (pasti atau tentatif per bulan). Admin langsung menerima kabar lewat WhatsApp.',
+    'Admin memeriksa usulan pada kotak "Usulan Guru", lalu menekan "Tetapkan Resmi" atau "Terima (Tentatif)". Guru pengusul otomatis dikabari via WhatsApp.',
+    'Ketuk agenda mana saja untuk membuka rincian serta menulis "Catatan Persiapan & Diskusi Asatidz" (bersifat internal, tidak tampil di publik atau wali).',
+    'Aktifkan centang "Sinkronkan ke Hari Libur TPQ" (khusus Admin) bila agenda meliburkan KBM agar otomatis tersambung ke Absensi dan LPJ, serta centang "Pengingat H-3" bila ingin pengingat WhatsApp otomatis 3 hari sebelumnya.',
+  ],
+  tips: [
+    'Agenda kategori "Internal Asatidz" otomatis terkunci pada visibilitas internal sehingga tidak pernah bocor ke website publik maupun Portal Wali.',
+    'Hari libur nasional, libur khusus TPQ, serta kegiatan / munaqosyah bertanggal tampil otomatis tanpa perlu input dua kali.',
+    'Gunakan tombol "Cetak A4" untuk mencetak Kalender Pendidikan & Agenda TPQ berkop surat resmi dalam format potret rapi.',
+  ],
+}
+
 /* ------------------------------------------------------------------ wali */
 const WALI = {
   intro:
@@ -629,7 +679,7 @@ const WALI = {
   ],
   groups: [
     { title: 'Mengaji & nilai', icon: 'book', topics: ['kps-wali', 'kabar-wa', 'rapor-wali'] },
-    { title: 'Kehadiran', icon: 'calendar', topics: ['izin-wali', 'absen-keliru'] },
+    { title: 'Kehadiran & jadwal', icon: 'calendar', topics: ['izin-wali', 'absen-keliru', 'kalender-wali'] },
     { title: 'Kegiatan & munaqosyah', icon: 'star', topics: ['kegiatan-wali', 'munaqosyah-wali', 'susulan-wali'] },
     { title: 'Akun & data', icon: 'users', topics: ['masuk', 'beranda-wali', 'data-ananda', 'bukan-anak', 'ttd-wali', 'lainnya-wali'] },
   ],
@@ -640,6 +690,7 @@ const WALI = {
     'rapor-wali': { child: 'rapor' },
     'izin-wali': { child: 'izin', to: '/wali/izin' },
     'absen-keliru': { child: 'progres' },
+    'kalender-wali': { to: '/wali/kalender' },
     'kegiatan-wali': { child: 'kegiatan' },
     'munaqosyah-wali': { child: 'kegiatan' },
     'susulan-wali': { child: 'kegiatan' },
@@ -657,6 +708,12 @@ const WALI = {
         { label: 'Izin', to: '/wali/izin', desc: 'Kabarkan ananda izin atau sakit ke ustadz/ustadzah.' },
         { label: 'Pengumuman', to: '/wali/pengumuman', desc: 'Pengumuman dari TPQ (libur, kegiatan, dll).' },
         { label: 'Akun', to: '/wali/akun', desc: 'Nama Ayah/Bunda, data ananda, kabar WA kartu prestasi, tanda tangan, panduan, keluar.' },
+      ],
+    },
+    {
+      title: 'Pintasan di Beranda',
+      items: [
+        { label: 'Kalender TPQ', to: '/wali/kalender', desc: 'Jadwal masuk aktif, pekan ujian kenaikan jilid, rapor, PHBI, pembagian pengampu kelas, dan hari libur TPQ.' },
       ],
     },
     {
@@ -745,6 +802,22 @@ const WALI = {
       steps: ['Buka Riwayat & materi ananda.', 'Pada hari yang tercatat alfa (7 hari terakhir), tekan "Laporkan absen keliru".', 'Ustadz/ustadzah jilidnya memeriksa dan membetulkan.'],
     },
     {
+      id: 'kalender-wali',
+      title: 'Kalender TPQ: jadwal & hari libur',
+      summary: 'Lihat jadwal masuk aktif, pekan ujian kenaikan jilid, pembagian rapor, kegiatan PHBI, pengampu kelas, dan hari libur TPQ sepanjang tahun.',
+      steps: [
+        'Dari Beranda Portal Wali, ketuk kartu "Kalender TPQ & Kehadiran" di bagian atas (agenda terdekat & izin terjadwal juga langsung tampil sekilas di kartu tersebut).',
+        'Di bagian "Kehadiran & Izin Ananda", catatan Izin, Sakit, dan Alfa otomatis tampil menyatu dengan jadwal TPQ — termasuk izin mendatang yang sudah Ayah/Bunda ajukan. Bila memiliki lebih dari satu anak, pilih nama ananda atau "Semua Ananda", dan centang "Tampilkan Hadir" bila ingin melihat juga hari hadirnya.',
+        'Pilih tahun (2026–2028), filter Semester 1/2, kategori (KBM, Ujian, Rapor, PHBI, Libur, Kehadiran Ananda), atau ketik di kotak pencarian.',
+        'Pilih tampilan "Daftar" atau "Bulanan" (dimulai dari hari Minggu). Di HP, ketuk tanggal yang bertitik warna untuk melihat agenda TPQ sekaligus status kehadiran/izin ananda di hari itu.',
+        'Ketuk "Pembagian Kelas & Pengampu Jilid" untuk melihat daftar ustadz/ustadzah pengampu Jilid 1–6 dan Marhalah yang aktif saat ini, atau ketuk "Cetak A4" untuk menyimpan PDF / mencetak jadwal.',
+      ],
+      tips: [
+        'Pekan ujian serentak adalah evaluasi berkala; kenaikan jilid individu ananda tetap fleksibel menyesuaikan kesiapan bacaannya bersama ustadz/ustadzah.',
+        'Agenda berlabel "Tentatif" menandakan bulannya sudah direncanakan dan tanggal pastinya akan diumumkan menyusul.',
+      ],
+    },
+    {
       id: 'data-ananda',
       title: 'Data ananda & tautkan anak',
       summary: 'Lengkapi data ananda untuk administrasi TPQ, dan tautkan saudara ananda.',
@@ -825,7 +898,7 @@ const GURU = {
     { topic: 'izin-guru', label: 'Catat izin', icon: 'calendar' },
   ],
   groups: [
-    { title: 'Absen & izin', icon: 'calendar', topics: ['absensi-guru', 'absen-santri', 'izin-guru'] },
+    { title: 'Absen & izin', icon: 'calendar', topics: ['absensi-guru', 'absen-santri', 'izin-guru', 'kalender-tpq'] },
     { title: 'Mengajar & nilai', icon: 'book', topics: ['kbm', 'kps-guru', 'drill', 'rapor-guru'] },
     { title: 'Santri & wali', icon: 'users', topics: ['data-santri-guru', 'nonaktif-santri', 'data-wali', 'tautkan-wali', 'wali-guru', 'statistik-jilid'] },
     { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-guru', 'susulan'] },
@@ -835,6 +908,7 @@ const GURU = {
     'absensi-guru': { to: '/dashboard/attendance' },
     'absen-santri': { to: '/dashboard/absen-santri' },
     'izin-guru': { to: '/dashboard/izin-santri' },
+    'kalender-tpq': { to: '/dashboard/kalender' },
     kbm: { to: '/dashboard/kbm' },
     'kps-guru': { to: '/dashboard/kbm' },
     drill: { to: '/dashboard/kbm' },
@@ -857,6 +931,7 @@ const GURU = {
         { label: 'Absen Santri', to: '/dashboard/absen-santri', desc: 'Absen santri per sesi (PJ Absen), titip santri, dan mode "Tes mengaji" (satu-satu atau drill).' },
         { label: 'Izin Santri', to: '/dashboard/izin-santri', desc: 'Izin/sakit dari wali dan guru. Semua guru bisa mencatatkan santri mana pun, juga sebelum sesi dibuka.' },
         { label: 'Rapor', to: '/dashboard/rapor', desc: 'Isi rapor santri jilid Antum saat periode dibuka admin.' },
+        { label: 'Kalender TPQ', to: '/dashboard/kalender', desc: 'Lihat jadwal tahunan & pengampu jilid, usulkan agenda kegiatan ke admin, dan tulis catatan persiapan.' },
       ],
     },
     {
@@ -997,6 +1072,7 @@ const GURU = {
       shots: [shot('guru-ttd', 'Tanda tangan di Profil Saya')],
     },
     LPJ_GURU,
+    KALENDER_TPQ,
     ISIAN_AMAN,
   ],
 }
@@ -1011,7 +1087,7 @@ const ADMIN = {
     { topic: 'lpj-admin', label: 'LPJ Insentif', icon: 'file' },
   ],
   groups: [
-    { title: 'Sehari-hari', icon: 'calendar', topics: ['beranda-admin', 'absen-admin', 'izin-guru'] },
+    { title: 'Sehari-hari', icon: 'calendar', topics: ['beranda-admin', 'absen-admin', 'izin-guru', 'kalender-tpq'] },
     { title: 'Nilai & rapor', icon: 'book', topics: ['kps-admin', 'drill', 'rapor-admin'] },
     { title: 'Santri & wali', icon: 'users', topics: ['pendaftaran-admin', 'nonaktif-santri', 'data-wali', 'tautkan-wali', 'statistik-jilid'] },
     { title: 'Munaqosyah', icon: 'star', topics: ['munaqosyah-admin', 'susulan'] },
@@ -1022,6 +1098,7 @@ const ADMIN = {
     'beranda-admin': { to: '/dashboard' },
     'absen-admin': { to: '/dashboard/absen-santri' },
     'izin-guru': { to: '/dashboard/izin-santri' },
+    'kalender-tpq': { to: '/dashboard/kalender' },
     'kps-admin': { to: '/dashboard/absen-santri' },
     drill: { to: '/dashboard/absen-santri' },
     'rapor-admin': { to: '/dashboard/rapor' },
@@ -1061,6 +1138,7 @@ const ADMIN = {
     {
       title: 'Kegiatan & Ujian',
       items: [
+        { label: 'Kalender TPQ', to: '/dashboard/kalender', desc: 'Kalender pendidikan & agenda tahunan TPQ: tetapkan usulan guru, sinkronkan hari libur, catatan persiapan, dan pengingat H-3.' },
         { label: 'Kegiatan', to: '/dashboard/kegiatan', desc: 'Munaqosyah dan kegiatan lain: peserta, biaya, persyaratan, info ke wali.' },
         { label: 'Munaqosyah', to: '/dashboard/munaqosyah', desc: 'Ujian munaqosyah: tahapan, nomor peserta, nilai setelah tes.' },
       ],
@@ -1185,6 +1263,7 @@ const ADMIN = {
       steps: ['Buka Profil, gulir ke "Tanda tangan saya", coret lalu simpan.'],
     },
     ISIAN_AMAN,
+    KALENDER_TPQ,
   ],
 }
 
@@ -1414,7 +1493,7 @@ export const releasesFor = (role, { tags = null } = {}) => RELEASES.filter((r) =
 export function newsFor(role, { tags = null, seen = [], today = wibToday() } = {}) {
   const since = addDays(today, -NEWS_DAYS)
   const known = new Set(seen)
-  return releasesFor(role, { tags }).filter((r) => r.date >= since && !isQuiet(r, role) && !known.has(r.id))
+  return releasesFor(role, { tags }).filter((r) => r.date >= since && r.date <= today && !isQuiet(r, role) && !known.has(r.id))
 }
 // the groups of a role's guide with their topics (a topic that does not concern this parent is left out)
 export function groupsFor(role, { tags = null } = {}) {

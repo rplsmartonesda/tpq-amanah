@@ -1,0 +1,273 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  KALENDER_LEGEND,
+  WEEKDAY_LABELS_ID,
+  buildCurrentWeekDays,
+  buildMonthGrid,
+  countdownLabel,
+  defaultKalenderYear,
+  eventsOnDate,
+  filterKalenderEvents,
+  formatBadgeDate,
+  groupEventsByMonth,
+  pickRollingAgendaItems,
+  pickUpcomingPublicEvents,
+  toAttendanceCalendarEvent,
+} from "../src/utils/kalenderHelpers.js";
+import {
+  OPERATOR_YPAY_MENU_GROUPS,
+  YPAY_DASHBOARD_PATH,
+  evaluateDashboardAccess,
+} from "../src/utils/ypayAccess.js";
+import { GUIDES, newsFor, topicLink } from "../src/content/panduan.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const readSrc = (rel) => fs.readFileSync(path.join(here, "../src", rel), "utf8");
+
+test("kalenderHelpers: default year, date badge, month grid, filtering, and upcoming picker", () => {
+  assert.equal(defaultKalenderYear(new Date("2026-12-28T00:00:00Z")), 2027);
+  assert.equal(defaultKalenderYear(new Date("2027-06-01T00:00:00Z")), 2027);
+  assert.equal(defaultKalenderYear(new Date("2028-02-01T00:00:00Z")), 2028);
+
+  assert.deepEqual(formatBadgeDate({ startDate: "2027-01-06" }), { main: "06", sub: "Jan" });
+  assert.deepEqual(formatBadgeDate({ startDate: "2027-01-11", endDate: "2027-01-15" }), {
+    main: "11–15",
+    sub: "Jan",
+  });
+  assert.deepEqual(formatBadgeDate({ startDate: null, targetMonth: "2027-06" }), {
+    main: "—",
+    sub: "Jun",
+  });
+
+  // Week starts on Sunday (Minggu, Senin, Selasa, ...)
+  assert.deepEqual(WEEKDAY_LABELS_ID, ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]);
+
+  // January 2027 starts on Friday (dow=5) -> 5 leading empty cells (Sun-Thu), 31 days -> 42 cells total
+  const jan2027 = buildMonthGrid(2027, 0);
+  assert.equal(jan2027.length % 7, 0);
+  assert.equal(jan2027.filter((c) => !c.empty).length, 31);
+  assert.equal(jan2027.slice(0, 5).every((c) => c.empty), true);
+  assert.equal(jan2027[5].dateStr, "2027-01-01");
+  assert.equal(jan2027[7].isSunday, true, "2027-01-03 is Sunday");
+
+  const sample = [
+    {
+      id: "1",
+      title: "Masuk Aktif",
+      category: "kbm",
+      categoryLabel: "KBM",
+      status: "confirmed",
+      startDate: "2027-01-06",
+      endDate: null,
+      targetMonth: "2027-01",
+      semester: 1,
+      source: "calendar",
+    },
+    {
+      id: "2",
+      title: "Pekan Ujian",
+      category: "ujian",
+      categoryLabel: "Ujian",
+      status: "confirmed",
+      startDate: "2027-01-11",
+      endDate: "2027-01-15",
+      targetMonth: "2027-01",
+      semester: 1,
+      source: "calendar",
+    },
+    {
+      id: "3",
+      title: "Libur Nasional",
+      category: "libur",
+      categoryLabel: "Libur",
+      status: "confirmed",
+      startDate: "2027-08-17",
+      endDate: null,
+      targetMonth: "2027-08",
+      semester: 2,
+      source: "holiday_national",
+    },
+    {
+      id: "4",
+      title: "Usulan Lomba",
+      category: "phbi",
+      categoryLabel: "PHBI",
+      status: "proposed",
+      startDate: null,
+      endDate: null,
+      targetMonth: "2027-08",
+      semester: 2,
+      source: "calendar",
+    },
+  ];
+
+  assert.equal(eventsOnDate(sample, "2027-01-13").length, 1);
+  assert.equal(filterKalenderEvents(sample, { showNationalHolidays: false }).length, 3);
+  assert.equal(filterKalenderEvents(sample, { semester: "2" }).length, 2);
+  assert.equal(filterKalenderEvents(sample, { statusFilter: "proposed" }).length, 1);
+  assert.equal(groupEventsByMonth(sample).length, 2);
+
+  const upcoming = pickUpcomingPublicEvents(sample, "2027-01-12", 2);
+  assert.deepEqual(
+    upcoming.map((e) => e.id),
+    ["2", "4"],
+    "skips past events and national holidays in compact preview",
+  );
+});
+
+test("Router & RBAC: /kalender, /dashboard/kalender, /wali/kalender exist and operator_ypay stays isolated", () => {
+  const routerSrc = readSrc("router/index.js");
+  assert.ok(routerSrc.includes('path: "/kalender"'), "public /kalender route registered");
+  assert.ok(routerSrc.includes('path: "kalender"') && routerSrc.includes("KalenderDashboardView.vue"));
+  assert.ok(routerSrc.includes("WaliKalenderView.vue"));
+
+  // operator_ypay MUST be denied /dashboard/kalender
+  const opDecision = evaluateDashboardAccess(
+    { role: "operator_ypay" },
+    { path: "/dashboard/kalender", meta: { role: ["admin", "guru"] } },
+  );
+  assert.equal(opDecision.allowed, false);
+  assert.equal(opDecision.redirect, YPAY_DASHBOARD_PATH);
+
+  // admin & guru allowed
+  assert.equal(
+    evaluateDashboardAccess(
+      { role: "admin" },
+      { path: "/dashboard/kalender", meta: { role: ["admin", "guru"] } },
+    ).allowed,
+    true,
+  );
+  assert.equal(
+    evaluateDashboardAccess(
+      { role: "guru" },
+      { path: "/dashboard/kalender", meta: { role: ["admin", "guru"] } },
+    ).allowed,
+    true,
+  );
+
+  // operator_ypay sidebar remains strictly scoped
+  const opPaths = OPERATOR_YPAY_MENU_GROUPS.flatMap((g) => g.items.map((i) => i.to));
+  assert.ok(!opPaths.includes("/dashboard/kalender"));
+});
+
+test("KalenderBoard & integrated views preserve official copy, print letterhead, modal hygiene, and navigation", () => {
+  const boardSrc = readSrc("components/kalender/KalenderBoard.vue");
+  const publicViewSrc = readSrc("views/KalenderPublicView.vue");
+  const homeSrc = readSrc("views/HomeView.vue");
+  const waliHomeSrc = readSrc("views/wali/WaliHome.vue");
+  const navSrc = readSrc("components/NavbarComponent.vue");
+  const footerSrc = readSrc("components/FooterComponent.vue");
+
+  assert.ok(KALENDER_LEGEND.includes("kenaikan jilid individu tetap fleksibel"));
+  assert.ok(boardSrc.includes("Kalender Pendidikan &amp; Agenda TPQ Amanah Tahun"));
+  assert.ok(boardSrc.includes("Pembagian Kelas &amp; Pengampu Jilid"));
+  assert.ok(boardSrc.includes("Catatan Persiapan &amp; Diskusi Asatidz"));
+  assert.ok(boardSrc.includes("pengingat WhatsApp otomatis H-3"));
+  assert.ok(boardSrc.includes("<Teleport to=\"body\">"));
+  assert.ok(!boardSrc.includes("@mousedown.self"));
+  assert.ok(boardSrc.includes("@page"));
+
+  // Forbidden phrasing guards in public/board copy
+  assert.doesNotMatch(boardSrc, /\bwa[- ]?bot\b/i, "No WA bot wording in KalenderBoard UI");
+  assert.doesNotMatch(publicViewSrc, /\bwa[- ]?bot\b/i, "No WA bot wording in KalenderPublicView");
+
+  // Public Kalender matches /dokumentasi styling & smooth scrolling
+  assert.ok(publicViewSrc.includes("useLenisScroll()"), "Public Kalender uses Lenis smooth scrolling");
+  assert.ok(publicViewSrc.includes("OrnamentRule"), "Public Kalender uses Islamic OrnamentRule");
+  assert.ok(publicViewSrc.includes("lp-fringe-bottom"), "Public Kalender uses scalloped bottom fringe");
+  assert.ok(publicViewSrc.includes("hide-page-header"), "Public Kalender avoids duplicate title below hero");
+
+  // Entry points across website and portal wali
+  assert.ok(navSrc.includes('to: "/kalender"'));
+  assert.ok(footerSrc.includes('to: "/kalender"'));
+  assert.ok(homeSrc.includes('to="/kalender"') && homeSrc.includes("/kalender/public"));
+  assert.ok(waliHomeSrc.includes('to="/wali/kalender"'));
+});
+
+test("Panduan & new-feature reminders cover Admin, Guru, and Wali for Kalender TPQ", () => {
+  const dashHomeSrc = readSrc("views/dashboard/DashboardHome.vue");
+  const waliHomeSrc = readSrc("views/wali/WaliHome.vue");
+
+  // Guides exist for admin, guru, and wali with valid topic links
+  assert.ok(GUIDES.admin.topics.some((t) => t.id === "kalender-tpq"));
+  assert.ok(GUIDES.guru.topics.some((t) => t.id === "kalender-tpq"));
+  assert.ok(GUIDES.wali.topics.some((t) => t.id === "kalender-wali"));
+  assert.equal(topicLink("admin", "kalender-tpq"), "/dashboard/kalender");
+  assert.equal(topicLink("guru", "kalender-tpq"), "/dashboard/kalender");
+  assert.equal(topicLink("wali", "kalender-wali"), "/wali/kalender");
+
+  // Release 2026-12-kalender surfaces as active new-feature reminder on 2026-12-28 for all 3 roles
+  for (const role of ["admin", "guru", "wali"]) {
+    const fresh = newsFor(role, { tags: [], today: "2026-12-28" }).map((r) => r.id);
+    assert.ok(fresh.includes("2026-12-kalender"), `${role} receives 2026-12-kalender reminder`);
+  }
+
+  // Both DashboardHome (Admin/Guru) and WaliHome (Wali) surface the unseen feature strip
+  assert.ok(dashHomeSrc.includes("staffNewFeatures") && dashHomeSrc.includes("markReleasesSeen"));
+  assert.ok(waliHomeSrc.includes("newFeatures") && waliHomeSrc.includes("useWaliPanduan"));
+});
+
+test("Rolling week widget & Wali child attendance/izin integration", () => {
+  // 2026-12-28 is Monday -> Sunday-first rolling week spans 2026-12-27 (Min) .. 2027-01-02 (Sab)
+  const week = buildCurrentWeekDays("2026-12-28");
+  assert.equal(week.length, 7);
+  assert.equal(week[0].dateStr, "2026-12-27");
+  assert.equal(week[0].dayShort, "Min");
+  assert.equal(week[0].isSunday, true);
+  assert.equal(week[1].dateStr, "2026-12-28");
+  assert.equal(week[1].isToday, true);
+  assert.equal(week[6].dateStr, "2027-01-02");
+
+  // Countdown labels
+  assert.equal(countdownLabel({ startDate: "2026-12-28" }, "2026-12-28"), "Hari ini");
+  assert.equal(countdownLabel({ startDate: "2026-12-29" }, "2026-12-28"), "Besok");
+  assert.equal(countdownLabel({ startDate: "2027-01-06" }, "2026-12-28"), "H-9");
+  assert.equal(countdownLabel({ startDate: null, targetMonth: "2027-01" }, "2026-12-28"), "Jan · Tentatif");
+
+  // Rolling agenda picks across Dec -> Jan boundary cleanly
+  const rolling = pickRollingAgendaItems(
+    [
+      { id: "old", title: "Lama", startDate: "2026-12-01", status: "confirmed" },
+      { id: "jan6", title: "Masuk Aktif", startDate: "2027-01-06", status: "confirmed" },
+      { id: "now", title: "Libur Semester", startDate: "2026-12-26", endDate: "2027-01-05", status: "confirmed" },
+    ],
+    "2026-12-28",
+  );
+  assert.deepEqual(rolling.map((e) => e.id), ["now", "jan6"]);
+
+  // Child attendance converts cleanly to calendar event
+  const attEv = toAttendanceCalendarEvent({
+    id: "att_1",
+    date: "2027-01-12",
+    targetMonth: "2027-01",
+    semester: 1,
+    slot: "wave_1",
+    sesiLabel: "Sesi Sore",
+    santriId: "s1",
+    santriName: "Nafisah",
+    classLabel: "Jilid 4",
+    status: "izin",
+    statusLabel: "Izin",
+    source: "wali",
+    reason: "Acara keluarga",
+  });
+  assert.equal(attEv.isAttendanceLayer, true);
+  assert.equal(attEv.categoryTone, "sky");
+  assert.ok(attEv.title.includes("Nafisah") && attEv.description.includes("Acara keluarga"));
+
+  // Mounted in AdminDashboard, GuruDashboard, KalenderBoard, and WaliHome
+  const adminDash = readSrc("views/dashboard/admin/AdminDashboard.vue");
+  const guruDash = readSrc("views/dashboard/guru/GuruDashboard.vue");
+  const boardSrc = readSrc("components/kalender/KalenderBoard.vue");
+  const waliHome = readSrc("views/wali/WaliHome.vue");
+
+  assert.ok(adminDash.includes("KalenderMiniWidget"));
+  assert.ok(guruDash.includes("KalenderMiniWidget"));
+  assert.ok(boardSrc.includes("Kehadiran &amp; Izin Ananda") && boardSrc.includes("showIzinSakitAlfa"));
+  assert.ok(waliHome.includes("waliUpcomingAgenda") && waliHome.includes("waliUpcomingIzin"));
+});

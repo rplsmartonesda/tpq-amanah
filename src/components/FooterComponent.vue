@@ -205,6 +205,7 @@ const links = [
   { to: { path: "/", hash: "#program" }, label: "Kurikulum 6 Jilid" },
   { to: { path: "/", hash: "#at-tartil" }, label: "At-Tartil Digital" },
   { to: { path: "/", hash: "#jadwal" }, label: "Jadwal Sesi Mengaji" },
+  { to: "/kalender", label: "Kalender TPQ" },
   { to: "/dokumentasi", label: "Dokumentasi & Galeri" },
   { to: { path: "/", hash: "#pengajar" }, label: "Dewan Asatidz" },
   { to: { path: "/", hash: "#kontak" }, label: "Kontak & Lokasi" },

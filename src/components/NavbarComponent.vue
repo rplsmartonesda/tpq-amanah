@@ -14,19 +14,19 @@
       <div class="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
         <div class="flex items-center justify-between">
           <!-- Logo -->
-          <router-link to="/" class="flex items-center gap-3 group">
+          <router-link to="/" class="flex items-center gap-2.5 group shrink-0">
             <img
               :src="logoUrl"
               alt="TPQ AMANAH"
-              class="w-12 h-12 transition-transform duration-300 group-hover:scale-110"
+              class="w-11 h-11 xl:w-12 xl:h-12 shrink-0 transition-transform duration-300 group-hover:scale-110"
             />
-            <span class="hidden text-lg font-bold text-white sm:block">
+            <span class="hidden text-base xl:text-lg font-bold text-white whitespace-nowrap sm:block">
               TPQ AMANAH
             </span>
           </router-link>
 
           <!-- Desktop Navigation -->
-          <nav class="items-center hidden gap-3 lg:flex xl:gap-4">
+          <nav class="items-center hidden gap-2.5 lg:flex xl:gap-4">
             <template v-for="link in navLinks" :key="link.href || link.to">
               <router-link
                 v-if="link.to"
@@ -272,6 +272,7 @@ const navLinks = [
   { href: "#program", label: "Program", section: "program" },
   { href: "#at-tartil", label: "E-Kitab", section: "at-tartil" },
   { href: "#jadwal", label: "Jadwal", section: "jadwal" },
+  { to: "/kalender", label: "Kalender TPQ", section: "kalender" },
   { to: "/dokumentasi", label: "Dokumentasi", section: "dokumentasi" },
   { href: "#kontak", label: "Kontak", section: "kontak" },
 ];
@@ -284,6 +285,9 @@ const prefetchGalleryArchive = () => {
 };
 
 const isLinkActive = (link) => {
+  if (link.to === "/kalender") {
+    return route.path === "/kalender";
+  }
   if (link.to === "/dokumentasi") {
     return (
       route.path === "/dokumentasi" ||

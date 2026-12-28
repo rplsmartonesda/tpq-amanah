@@ -1615,6 +1615,56 @@
 
         <!-- Interactive Session & Cost Helper -->
         <SessionRecommender :wa-link="contactElla.waLink" />
+
+        <!-- Compact Kalender TPQ Preview & CTA -->
+        <div
+          class="p-6 mt-8 lp-card sm:p-7 bg-gradient-to-br from-white to-[#f4faf7]"
+        >
+          <div
+            class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <h3 class="text-lg font-bold lp-ink">
+                Kalender TPQ {{ kalenderPreviewYear }}
+              </h3>
+              <p class="mt-1 text-sm lp-body">
+                Pantau jadwal masuk aktif, pekan ujian kenaikan jilid serentak,
+                kegiatan PHBI, pembagian kelas asatidz, dan hari libur resmi TPQ
+                Amanah.
+              </p>
+            </div>
+            <router-link
+              to="/kalender"
+              class="shrink-0 lp-btn-gold !min-h-[42px] !px-5 !text-sm"
+            >
+              <span>Buka Kalender TPQ</span> &rarr;
+            </router-link>
+          </div>
+
+          <div
+            v-if="upcomingKalenderEvents.length"
+            class="grid grid-cols-1 gap-3 pt-4 mt-4 border-t border-emerald-900/10 sm:grid-cols-3"
+          >
+            <router-link
+              v-for="ev in upcomingKalenderEvents"
+              :key="ev.id"
+              to="/kalender"
+              class="flex flex-col gap-1 p-3.5 transition-colors border rounded-xl border-emerald-900/10 bg-white hover:border-emerald-600/40"
+            >
+              <span
+                class="text-xs font-bold text-emerald-800"
+              >
+                {{ ev.whenLabel }}
+              </span>
+              <span class="text-sm font-bold leading-snug lp-ink">
+                {{ ev.title }}
+              </span>
+              <span class="text-xs text-slate-500">
+                {{ ev.categoryLabel }}
+              </span>
+            </router-link>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2205,6 +2255,10 @@ import StarBadge from "@/components/landing/StarBadge.vue";
 import JilidDemoStage from "@/components/landing/JilidDemoStage.vue";
 import WaliPortalShowcase from "@/components/landing/WaliPortalShowcase.vue";
 import SessionRecommender from "@/components/landing/SessionRecommender.vue";
+import {
+  defaultKalenderYear,
+  pickUpcomingPublicEvents,
+} from "@/utils/kalenderHelpers";
 import "@/styles/landing.css";
 import api from "@/services/api";
 
@@ -2683,6 +2737,26 @@ const fetchTeachers = async () => {
   }
 };
 
+const kalenderPreviewYear = defaultKalenderYear();
+const upcomingKalenderEvents = ref([]);
+
+const fetchUpcomingKalender = async () => {
+  try {
+    const { data } = await api.get("/kalender/public", {
+      params: { year: kalenderPreviewYear },
+    });
+    if (Array.isArray(data?.events)) {
+      upcomingKalenderEvents.value = pickUpcomingPublicEvents(
+        data.events,
+        new Date().toISOString().slice(0, 10),
+        3,
+      );
+    }
+  } catch {
+    // Non-fatal: CTA link to /kalender always remains available
+  }
+};
+
 const fetchContent = async () => {
   try {
     // One request serves every landing page section, and it does not 404 before the first save.
@@ -2784,6 +2858,7 @@ onMounted(() => {
   fetchTeachers();
   fetchContent();
   fetchPublicStats();
+  fetchUpcomingKalender();
 
   if (typeof window !== "undefined" && window.location.hash) {
     requestAnimationFrame(() => scrollToHash(window.location.hash));

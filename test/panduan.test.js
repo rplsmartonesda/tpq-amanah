@@ -106,7 +106,7 @@ test("news of a parent: recent, not a small change, only what concerns their chi
   assert.deepEqual(ids({ tags: ["rapor"] }).filter((x) => x === "2026-11-rapor"), ["2026-11-rapor"]);
   assert.ok(!ids({ tags: null }).some((id) => isQuiet(RELEASES.find((r) => r.id === id), "wali")));
   assert.deepEqual(ids({ tags: [], seen: ["2026-11-kps"] }), ["2026-11-nyaman", "2026-11-ttd"]);
-  assert.deepEqual(newsFor("wali", { tags: null, today: "2026-12-31" }), [], "nothing older than 14 days");
+  assert.deepEqual(newsFor("wali", { tags: null, today: "2027-02-01" }), [], "nothing older than 14 days");
   assert.ok(releasesFor("wali", { tags: [] }).every((r) => !r.when?.wali), "the list too");
   assert.equal(releaseTitle(RELEASES.find((r) => r.id === "2026-11-tes-kbm"), "wali"), "Kartu Prestasi bisa dicetak lebih rapi");
 });

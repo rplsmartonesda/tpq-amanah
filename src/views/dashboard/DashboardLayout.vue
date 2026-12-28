@@ -254,7 +254,7 @@ const isAdmin = computed(() => authStore.isAdmin);
 const isGuru = computed(() => authStore.isGuru);
 const isOperatorYpay = computed(() => authStore.isOperatorYpay);
 
-const KEEP_ALIVE_VIEWS = ["YpayDashboardView", "Proker2027View", "PanduanDashboard"];
+const KEEP_ALIVE_VIEWS = ["YpayDashboardView", "Proker2027View", "PanduanDashboard", "KalenderDashboardView"];
 
 const { name: pageTransition, onBeforeLeave, onAfterLeave } = usePageTransition({ role: () => (isAdmin.value ? "admin" : isOperatorYpay.value ? "operator_ypay" : "guru") });
 
@@ -293,6 +293,7 @@ const ICON = {
   book: '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />',
   grad: '<path d="M22 10 12 5 2 10l10 5 10-5Z" /><path d="M6 12v5c3 2 9 2 12 0v-5" />',
   gallery: '<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" />',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />',
   ypay: YPAY_MENU_ICON,
 }
 // Panduan: its own small group, never folded by default (a new release shows its badge right there)
@@ -324,6 +325,7 @@ const ADMIN_GROUPS = [
     key: 'agenda',
     title: 'Kegiatan & Ujian',
     items: [
+      { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar },
       { to: '/dashboard/kegiatan', label: 'Kegiatan', icon: ICON.star },
       { to: '/dashboard/munaqosyah', label: 'Munaqosyah', icon: ICON.grad },
     ],
@@ -380,6 +382,7 @@ const menuGroups = computed(() => {
         { to: '/dashboard/absen-santri', label: 'Absen Santri', icon: ICON.absenSantri },
         { to: '/dashboard/izin-santri', label: 'Izin Santri', icon: ICON.absensi },
         { to: '/dashboard/rapor', label: 'Rapor', icon: ICON.doc },
+        { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar },
       ],
     },
     {
