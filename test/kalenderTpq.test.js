@@ -9,7 +9,10 @@ import {
   WEEKDAY_LABELS_ID,
   buildAnnualPrintMatrix,
   buildCurrentWeekDays,
+  buildEventIcs,
+  buildKalenderWaSummary,
   buildMonthGrid,
+  buildSingleEventWaText,
   countdownLabel,
   defaultKalenderYear,
   eventsOnDate,
@@ -194,10 +197,15 @@ test("Panduan & new-feature reminders cover Admin, Guru, and Wali for Kalender T
   const dashHomeSrc = readSrc("views/dashboard/DashboardHome.vue");
   const waliHomeSrc = readSrc("views/wali/WaliHome.vue");
 
-  // Guides exist for admin, guru, and wali with valid topic links
-  assert.ok(GUIDES.admin.topics.some((t) => t.id === "kalender-tpq"));
-  assert.ok(GUIDES.guru.topics.some((t) => t.id === "kalender-tpq"));
-  assert.ok(GUIDES.wali.topics.some((t) => t.id === "kalender-wali"));
+  // Guides exist for admin, guru, and wali with valid role-scoped content & topic links
+  const adminKal = GUIDES.admin.topics.find((t) => t.id === "kalender-tpq");
+  const guruKal = GUIDES.guru.topics.find((t) => t.id === "kalender-tpq");
+  const waliKal = GUIDES.wali.topics.find((t) => t.id === "kalender-wali");
+  assert.ok(adminKal && guruKal && waliKal);
+  assert.ok(adminKal.steps.join(" ").includes("Sinkronkan ke Hari Libur TPQ"), "Admin guide covers holiday sync");
+  assert.ok(!guruKal.steps.join(" ").includes("Muat Draf 2027"), "Guru guide omits admin-only draft seed");
+  assert.ok(!waliKal.steps.join(" ").includes("Usulkan Agenda"), "Wali guide omits staff-only proposal workflow");
+  assert.ok(waliKal.steps.join(" ").includes("Simpan ke Kalender HP (.ics)"), "Wali guide covers .ics export");
   assert.equal(topicLink("admin", "kalender-tpq"), "/dashboard/kalender");
   assert.equal(topicLink("guru", "kalender-tpq"), "/dashboard/kalender");
   assert.equal(topicLink("wali", "kalender-wali"), "/wali/kalender");
@@ -290,4 +298,46 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.equal(matrix.months[0].cells[10].code, "U");
   assert.equal(matrix.months[1].cells[28].valid, false, "Feb 29 invalid in non-leap year 2027");
   assert.equal(matrix.heTotal, matrix.heSemester1 + matrix.heSemester2);
+
+  // WA Summary copy (strictly excludes internal, proposed, cancelled, and child attendance)
+  const waText = buildKalenderWaSummary({
+    year: 2027,
+    monthKey: "2027-01",
+    events: [
+      { id: "a", title: "Masuk Aktif KBM", whenLabel: "6 Jan 2027", targetMonth: "2027-01", status: "confirmed", visibility: "public", category: "kbm" },
+      { id: "b", title: "Rapat Internal Guru", whenLabel: "8 Jan 2027", targetMonth: "2027-01", status: "confirmed", visibility: "internal", category: "internal" },
+      { id: "c", title: "Usulan Belum Disetujui", whenLabel: "10 Jan 2027", targetMonth: "2027-01", status: "proposed", visibility: "public", category: "phbi" },
+      { id: "d", title: "Nafisah · Izin", whenLabel: "12 Jan 2027", targetMonth: "2027-01", status: "confirmed", visibility: "wali", isAttendanceLayer: true },
+    ],
+  });
+  assert.ok(waText.includes("Masuk Aktif KBM"));
+  assert.ok(!waText.includes("Rapat Internal Guru"), "internal event never copied to WA summary");
+  assert.ok(!waText.includes("Usulan Belum Disetujui"), "proposed event never copied to WA summary");
+  assert.ok(!waText.includes("Nafisah"), "personal child attendance never copied to WA summary");
+
+  const singleWa = buildSingleEventWaText({
+    title: "Pekan Ujian Kenaikan Jilid",
+    whenLabel: "11–15 Jan 2027",
+    categoryLabel: "Ujian & Kenaikan Jilid",
+  });
+  assert.ok(singleWa.includes("Pekan Ujian Kenaikan Jilid") && singleWa.includes("/kalender"));
+
+  // RFC 5545 .ics export
+  const ics = buildEventIcs({
+    id: "ujian_jan",
+    title: "Pekan Ujian, Kenaikan Jilid",
+    startDate: "2027-01-11",
+    endDate: "2027-01-15",
+    categoryLabel: "Ujian",
+  });
+  assert.ok(ics.includes("BEGIN:VCALENDAR"));
+  assert.ok(ics.includes("DTSTART;VALUE=DATE:20270111"));
+  assert.ok(ics.includes("DTEND;VALUE=DATE:20270116"), "exclusive next-day DTEND per RFC 5545");
+  assert.ok(ics.includes("BEGIN:VALARM"));
+  assert.equal(buildEventIcs({ id: "undated", title: "Tentatif", startDate: null }), "");
+
+  // UI hooks present in KalenderBoard
+  assert.ok(boardSrc.includes("Salin Info WA"));
+  assert.ok(boardSrc.includes("Simpan ke Kalender HP (.ics)"));
+  assert.ok(boardSrc.includes("Hari Ini") && boardSrc.includes("'is-today'"));
 });

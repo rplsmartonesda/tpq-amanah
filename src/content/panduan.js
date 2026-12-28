@@ -25,19 +25,19 @@ export const RELEASES = [
     topics: { admin: 'kalender-tpq', guru: 'kalender-tpq', wali: 'kalender-wali' },
     points: {
       admin: [
-        'Kelola agenda tahunan (pasti atau tentatif per bulan), tinjau & tetapkan usulan guru dengan kabar WhatsApp otomatis',
-        'Hari libur nasional, libur khusus TPQ, kegiatan/munaqosyah, dan pembagian pengampu jilid tampil otomatis',
-        'Sinkronkan agenda libur langsung ke Absensi & LPJ, aktifkan pengingat otomatis H-3, serta cetak A4 berkop TPQ',
+        'Kelola agenda tahunan, tinjau & tetapkan usulan guru (kabar WA otomatis), plus kartu "Kalender Berjalan" di Beranda',
+        'Sinkronkan agenda libur ke Absensi & LPJ, aktifkan pengingat H-3 & ringkasan WA otomatis tiap tanggal 1',
+        'Tombol "Salin Info WA", "Simpan ke Kalender HP (.ics)", lompat cepat "Hari Ini", & Cetak 1 Halaman A4 Landscape bertanda tangan Kepala TPQ',
       ],
       guru: [
-        'Lihat jadwal tahunan TPQ (Daftar & Grid Bulanan) serta pembagian pengampu jilid terbaru',
-        'Usulkan agenda kegiatan baru lewat "+ Usulkan Agenda" — Admin langsung dikabari lewat WhatsApp dan hasil penetapan dikirim balik ke Antum',
-        'Tulis "Catatan Persiapan & Diskusi Asatidz" pada tiap agenda (bersifat internal, tidak tampil di publik atau wali)',
+        'Pantau minggu berjalan & agenda terdekat langsung dari kartu "Kalender Berjalan" di Beranda Guru (lengkap dengan titik izin santri)',
+        'Usulkan agenda kegiatan lewat "+ Usulkan Agenda" & tulis "Catatan Persiapan" internal sesama asatidz (kabar penetapan masuk ke WA Antum)',
+        'Tombol "Salin Info WA" untuk grup, "Simpan ke Kalender HP (.ics)", "Hari Ini", Cetak A4 Landscape, serta ringkasan WA otomatis tiap tanggal 1',
       ],
       wali: [
-        'Lihat jadwal masuk aktif, pekan ujian kenaikan jilid, rapor, PHBI, dan hari libur TPQ langsung dari Beranda',
-        'Terintegrasi dengan kehadiran & izin ananda (termasuk izin yang sudah Ayah/Bunda ajukan dan pilihan kakak-beradik)',
-        'Tampilan ramah HP (daftar & kalender bulanan mulai hari Minggu) plus tombol "Cetak A4"',
+        'Lihat jadwal masuk aktif, pekan ujian, rapor, PHBI, hari libur, serta kehadiran & izin ananda (termasuk kakak-beradik) dalam satu tempat',
+        'Tampilan ramah HP (daftar & kalender bulanan mulai hari Minggu + tombol cepat "Hari Ini")',
+        'Bisa "Simpan ke Kalender HP (.ics)" untuk pengingat di Google/Apple Calendar, salin info WA, atau "Cetak A4" 1 lembar landscape',
       ],
     },
   },
@@ -642,28 +642,52 @@ const LPJ_ADMIN = {
   ],
 }
 
-const KALENDER_TPQ = {
+const KALENDER_GURU = {
   id: 'kalender-tpq',
-  title: 'Kalender TPQ (agenda bersama & pengingat H-3)',
-  summary: 'Jadwal tahunan KBM, pekan ujian kenaikan jilid, rapor, PHBI, pembagian pengampu kelas, dan hari libur TPQ yang disusun bersama asatidz.',
+  title: 'Kalender TPQ (usulan agenda, catatan persiapan & pengingat WA)',
+  summary: 'Pantau jadwal tahunan KBM, ujian, PHBI, pembagian pengampu kelas, usulkan agenda ke Admin, dan diskusikan persiapan antar-asatidz.',
   flow: [
     by('Guru', 'Usulkan agenda atau tulis catatan persiapan'),
     by('Admin', 'Tinjau & tetapkan (resmi atau tentatif)'),
-    by('Sistem', 'Kabar WA ke pengusul & pengingat otomatis H-3'),
-    by('Wali & Publik', 'Melihat jadwal resmi di /kalender & Portal Wali'),
+    by('Sistem', 'Kabar penetapan ke WA Antum, pengingat H-3 & ringkasan tgl 1'),
   ],
   steps: [
-    'Buka menu Kalender TPQ. Pilih tahun (2026–2028), filter semester 1/2, kategori, atau ganti tampilan Daftar / Bulanan.',
-    'Bagian "Pembagian Kelas & Pengampu Jilid" otomatis membaca data pengajar aktif sehingga perubahan rolling guru langsung terlihat.',
-    'Guru dapat menekan "+ Usulkan Agenda" untuk mengusulkan tanggal kegiatan (pasti atau tentatif per bulan). Admin langsung menerima kabar lewat WhatsApp.',
-    'Admin memeriksa usulan pada kotak "Usulan Guru", lalu menekan "Tetapkan Resmi" atau "Terima (Tentatif)". Guru pengusul otomatis dikabari via WhatsApp.',
-    'Ketuk agenda mana saja untuk membuka rincian serta menulis "Catatan Persiapan & Diskusi Asatidz" (bersifat internal, tidak tampil di publik atau wali).',
-    'Aktifkan centang "Sinkronkan ke Hari Libur TPQ" (khusus Admin) bila agenda meliburkan KBM agar otomatis tersambung ke Absensi dan LPJ, serta centang "Pengingat H-3" bila ingin pengingat WhatsApp otomatis 3 hari sebelumnya.',
+    'Di Beranda Dashboard Guru, kartu "Kalender Berjalan" langsung menampilkan strip 7 hari minggu ini (Minggu–Sabtu) lengkap dengan titik agenda TPQ, hari libur, serta hari yang ada izin santri — plus 3–4 agenda terdekat.',
+    'Buka menu Kalender TPQ untuk tampilan tahunan lengkap (2026–2028), filter Semester 1/2, kategori, tampilan Daftar / Bulanan (dengan sorotan & tombol cepat "Hari Ini"), serta tabel "Pembagian Kelas & Pengampu Jilid" yang otomatis mengikuti data pengajar.',
+    'Ingin mengusulkan tanggal kegiatan (mis. PHBI, rapat, lomba)? Tekan "+ Usulkan Agenda", isi judul, pilih Tanggal Pasti atau Tanggal Menyusul (per bulan), lalu kirim. Admin/Koordinator langsung dikabari lewat WhatsApp. Selama statusnya masih "Usulan Guru", Antum masih bisa mengubah atau membatalkan usulan sendiri.',
+    'Ketuk agenda mana saja untuk membuka rincian serta menulis "Catatan Persiapan & Diskusi Asatidz" — catatan ini bersifat internal (hanya terlihat Admin & Guru, tidak tampil di website publik maupun Portal Wali).',
+    'Gunakan tombol "Salin Info WA" untuk menyalin ringkasan jadwal yang siap ditempel ke grup WA (otomatis menyaring agenda internal agar aman), atau ketuk agenda bertanggal lalu pilih "Simpan ke Kalender HP (.ics)" agar otomatis masuk kalender HP dengan pengingat H-1.',
+    'Gunakan tombol "Cetak A4" untuk mencetak versi 1 halaman A4 landscape (matriks 12 bulan + hitungan hari efektif KBM).',
   ],
   tips: [
-    'Agenda kategori "Internal Asatidz" otomatis terkunci pada visibilitas internal sehingga tidak pernah bocor ke website publik maupun Portal Wali.',
-    'Hari libur nasional, libur khusus TPQ, serta kegiatan / munaqosyah bertanggal tampil otomatis tanpa perlu input dua kali.',
-    'Gunakan tombol "Cetak A4" untuk mencetak Kalender Pendidikan & Agenda TPQ berkop surat resmi dalam format 1 halaman A4 landscape (matriks 12 bulan + hitungan hari efektif).',
+    'Setiap tanggal 1 pukul 07.00 WIB, Antum otomatis menerima ringkasan WA agenda TPQ bulan berjalan (ditambah pengingat H-3 untuk agenda resmi yang diaktifkan pengingatnya).',
+    'Agenda kategori "Internal Asatidz" otomatis terkunci untuk internal sehingga tidak pernah muncul di halaman publik atau Portal Wali.',
+    'Hari libur nasional, libur khusus TPQ, serta kegiatan / munaqosyah bertanggal tampil otomatis tanpa perlu input ulang.',
+  ],
+}
+
+const KALENDER_ADMIN = {
+  id: 'kalender-tpq',
+  title: 'Kalender TPQ (kelola agenda, tetapkan usulan & sinkron libur)',
+  summary: 'Susun jadwal tahunan TPQ, tetapkan usulan agenda guru, sinkronkan hari libur ke Absensi/LPJ, atur pengingat WA otomatis, dan cetak 1 lembar A4 landscape.',
+  flow: [
+    by('Admin / Guru', 'Tambah agenda atau guru mengirim usulan'),
+    by('Admin', 'Tetapkan resmi/tentatif, atur visibilitas & sinkron libur'),
+    by('Sistem', 'Kabar WA ke guru pengusul, pengingat H-3 & ringkasan tgl 1'),
+    by('Wali & Publik', 'Jadwal resmi langsung tayang di /kalender & Portal Wali'),
+  ],
+  steps: [
+    'Di Beranda Admin, kartu "Kalender Berjalan" menampilkan strip 7 hari minggu ini, agenda terdekat, serta penanda kuning bila ada usulan agenda guru yang menunggu penetapan.',
+    'Buka menu Kalender TPQ. Untuk mengisi draf awal 2027 sekali klik tanpa duplikasi, gunakan tombol "Muat Draf 2027" (hanya muncul bila draf 2027 belum pernah dimuat).',
+    'Tekan "+ Tambah Agenda" untuk menambahkan jadwal baru (Tanggal Pasti, rentang tanggal, atau Tanggal Menyusul per bulan) serta memilih visibilitas: Publik, Khusus Wali Santri, atau Internal Asatidz.',
+    'Untuk meninjau usulan guru, ketuk kotak peringatan "Usulan Guru", pilih agendanya, lalu tekan "Tetapkan Resmi", "Terima (Tentatif)", atau "Tolak Usulan". Guru pengusul otomatis menerima kabar lewat WhatsApp.',
+    'Bila agenda meliburkan mengaji, centang "Sinkronkan ke Hari Libur TPQ" agar tanggal tersebut otomatis tercatat di libur operasional (Absensi, KBM, & LPJ). Centang "Pengingat H-3" bila ingin asatidz diingatkan otomatis lewat WA 3 hari sebelumnya.',
+    'Gunakan "Salin Info WA" untuk menyalin teks rapi ke grup wali/asatidz (agenda internal & usulan otomatis tidak ikut tersalin), "Simpan ke Kalender HP (.ics)" di detail agenda, tombol cepat "Hari Ini" di grid bulanan, atau "Cetak A4" untuk mencetak 1 lembar A4 landscape lengkap dengan tanda tangan digital Kepala TPQ.',
+  ],
+  tips: [
+    'Tiap tanggal 1 pukul 07.00 WIB, sistem otomatis mengirim ringkasan agenda bulan berjalan ke seluruh guru/koordinator via WhatsApp (idempoten, maksimal 1 kali per bulan).',
+    'Agenda kategori "Internal Asatidz" dan "Catatan Persiapan" terkunci ketat untuk Admin & Guru saja — tidak pernah bocor ke publik atau Portal Wali.',
+    'Hari libur nasional SKB 3 Menteri, libur khusus TPQ, kegiatan/munaqosyah, dan tabel pengampu jilid sinkron otomatis dari sistem.',
   ],
 }
 
@@ -809,8 +833,9 @@ const WALI = {
         'Dari Beranda Portal Wali, ketuk kartu "Kalender TPQ & Kehadiran" di bagian atas (agenda terdekat & izin terjadwal juga langsung tampil sekilas di kartu tersebut).',
         'Di bagian "Kehadiran & Izin Ananda", catatan Izin, Sakit, dan Alfa otomatis tampil menyatu dengan jadwal TPQ — termasuk izin mendatang yang sudah Ayah/Bunda ajukan. Bila memiliki lebih dari satu anak, pilih nama ananda atau "Semua Ananda", dan centang "Tampilkan Hadir" bila ingin melihat juga hari hadirnya.',
         'Pilih tahun (2026–2028), filter Semester 1/2, kategori (KBM, Ujian, Rapor, PHBI, Libur, Kehadiran Ananda), atau ketik di kotak pencarian.',
-        'Pilih tampilan "Daftar" atau "Bulanan" (dimulai dari hari Minggu). Di HP, ketuk tanggal yang bertitik warna untuk melihat agenda TPQ sekaligus status kehadiran/izin ananda di hari itu.',
-        'Ketuk "Pembagian Kelas & Pengampu Jilid" untuk melihat daftar ustadz/ustadzah pengampu Jilid 1–6 dan Marhalah yang aktif saat ini, atau ketuk "Cetak A4" untuk menyimpan PDF / mencetak jadwal.',
+        'Pilih tampilan "Daftar" atau "Bulanan" (dimulai dari hari Minggu, lengkap dengan sorotan & tombol cepat "Hari Ini"). Di HP, ketuk tanggal yang bertitik warna untuk melihat agenda TPQ sekaligus status kehadiran/izin ananda di hari itu.',
+        'Ketuk agenda TPQ bertanggal untuk memilih "Simpan ke Kalender HP (.ics)" (otomatis masuk Google Calendar / kalender HP dengan pengingat H-1) atau "Salin Info WA" untuk dibagikan ke keluarga.',
+        'Ketuk "Pembagian Kelas & Pengampu Jilid" untuk melihat daftar ustadz/ustadzah pengampu Jilid 1–6 dan Marhalah yang aktif saat ini, atau ketuk "Cetak A4" untuk mencetak / menyimpan PDF 1 halaman A4 landscape.',
       ],
       tips: [
         'Pekan ujian serentak adalah evaluasi berkala; kenaikan jilid individu ananda tetap fleksibel menyesuaikan kesiapan bacaannya bersama ustadz/ustadzah.',
@@ -1072,7 +1097,7 @@ const GURU = {
       shots: [shot('guru-ttd', 'Tanda tangan di Profil Saya')],
     },
     LPJ_GURU,
-    KALENDER_TPQ,
+    KALENDER_GURU,
     ISIAN_AMAN,
   ],
 }
@@ -1263,7 +1288,7 @@ const ADMIN = {
       steps: ['Buka Profil, gulir ke "Tanda tangan saya", coret lalu simpan.'],
     },
     ISIAN_AMAN,
-    KALENDER_TPQ,
+    KALENDER_ADMIN,
   ],
 }
 

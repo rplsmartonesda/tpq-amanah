@@ -211,6 +211,20 @@
           </button>
         </div>
 
+        <button
+          v-if="mode === 'staff'"
+          type="button"
+          class="kal-btn kal-btn-ghost"
+          title="Salin ringkasan agenda untuk grup WhatsApp"
+          @click="copyWaSummary"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          <span>Salin Info WA</span>
+        </button>
+
         <button type="button" class="kal-btn kal-btn-ghost" @click="printCalendar" title="Cetak Kalender A4">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6 9 6 2 18 2 18 9" />
@@ -531,7 +545,10 @@
             <button type="button" class="kal-icon-btn" aria-label="Bulan sebelumnya" @click="stepMonth(-1)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
-            <h2 class="kal-grid-title">{{ MONTH_NAMES_ID[selectedMonthIdx] }} {{ activeYear }}</h2>
+            <div class="kal-grid-title-wrap">
+              <h2 class="kal-grid-title">{{ MONTH_NAMES_ID[selectedMonthIdx] }} {{ activeYear }}</h2>
+              <button type="button" class="kal-today-btn" @click="jumpToToday">Hari Ini</button>
+            </div>
             <button type="button" class="kal-icon-btn" aria-label="Bulan berikutnya" @click="stepMonth(1)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6" /></svg>
             </button>
@@ -555,6 +572,7 @@
               class="kal-day-cell"
               :class="{
                 'is-empty': cell.empty,
+                'is-today': !cell.empty && cell.dateStr === todayIso,
                 'is-sunday': !cell.empty && cell.isSunday,
                 'is-weekend': !cell.empty && cell.isWeekend,
                 'is-holiday': !cell.empty && dayHasHoliday(cell.dateStr),
@@ -907,6 +925,41 @@
               agar tidak perlu input dua kali.
             </p>
 
+            <!-- Quick Utility Actions (ICS Calendar Export & WA Copy for non-internal events) -->
+            <div
+              v-if="!selectedEvent.isAttendanceLayer && (selectedEvent.startDate || selectedEvent.visibility !== 'internal')"
+              class="kal-detail-utils"
+            >
+              <button
+                v-if="selectedEvent.startDate"
+                type="button"
+                class="kal-btn kal-btn-ghost kal-btn-sm"
+                @click="downloadEventIcs(selectedEvent)"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                  <path d="M12 14v4" />
+                  <path d="m10 16 2 2 2-2" />
+                </svg>
+                <span>Simpan ke Kalender HP (.ics)</span>
+              </button>
+              <button
+                v-if="selectedEvent.visibility !== 'internal' && selectedEvent.category !== 'internal'"
+                type="button"
+                class="kal-btn kal-btn-ghost kal-btn-sm"
+                @click="copySingleEventWa(selectedEvent)"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <span>Salin Info WA</span>
+              </button>
+            </div>
+
             <!-- Admin / Guru Action Strip -->
             <div v-if="mode === 'staff' && !selectedEvent.isSystemLayer" class="kal-detail-actions">
               <template v-if="isAdmin && selectedEvent.status === 'proposed'">
@@ -1193,13 +1246,17 @@ import {
   VISIBILITY_META,
   WEEKDAY_LABELS_ID,
   buildAnnualPrintMatrix,
+  buildEventIcs,
+  buildKalenderWaSummary,
   buildMonthGrid,
+  buildSingleEventWaText,
   defaultKalenderYear,
   eventsOnDate,
   filterKalenderEvents,
   formatBadgeDate,
   groupEventsByMonth,
   toAttendanceCalendarEvent,
+  wibTodayIso,
 } from "@/utils/kalenderHelpers";
 
 const props = defineProps({
@@ -1252,6 +1309,7 @@ const statusFilter = ref("all");
 const showNationalHolidays = ref(true);
 const searchQuery = ref("");
 const viewMode = ref("list");
+const todayIso = wibTodayIso();
 const selectedMonthIdx = ref(0);
 const selectedDateStr = ref("");
 const showClassPanel = ref(true);
@@ -1481,6 +1539,80 @@ function toggleProposalFilter() {
 
 function printCalendar() {
   window.print();
+}
+
+function jumpToToday() {
+  const todayYear = Number(todayIso.slice(0, 4)) || defaultKalenderYear();
+  const todayMonthIdx = Math.max(0, Math.min(11, Number(todayIso.slice(5, 7)) - 1));
+  if (KALENDER_YEARS.includes(todayYear) && activeYear.value !== todayYear) {
+    activeYear.value = todayYear;
+    emit("update:year", todayYear);
+  }
+  selectedMonthIdx.value = todayMonthIdx;
+  selectedDateStr.value = todayIso;
+}
+
+async function copyTextToClipboard(text) {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.style.position = "fixed";
+  el.style.opacity = "0";
+  document.body.appendChild(el);
+  el.select();
+  document.execCommand("copy");
+  document.body.removeChild(el);
+}
+
+async function copyWaSummary() {
+  const monthKey = viewMode.value === "month" ? currentMonthKey.value : "";
+  const text = buildKalenderWaSummary({
+    year: activeYear.value,
+    monthKey,
+    events: filteredEvents.value,
+  });
+  try {
+    await copyTextToClipboard(text);
+    toast.success(
+      monthKey
+        ? `Ringkasan WA bulan ${MONTH_NAMES_ID[selectedMonthIdx.value]} ${activeYear.value} disalin!`
+        : `Ringkasan WA Kalender TPQ ${activeYear.value} disalin, siap tempel ke grup!`,
+    );
+  } catch {
+    toast.error("Gagal menyalin teks ke clipboard");
+  }
+}
+
+async function copySingleEventWa(ev) {
+  try {
+    await copyTextToClipboard(buildSingleEventWaText(ev));
+    toast.success("Info agenda disalin, siap ditempel ke WhatsApp!");
+  } catch {
+    toast.error("Gagal menyalin info agenda");
+  }
+}
+
+function downloadEventIcs(ev) {
+  const ics = buildEventIcs(ev);
+  if (!ics) return;
+  const slug = String(ev.title || "agenda-tpq")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `kalender-tpq-${slug || "agenda"}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast.success("File kalender (.ics) terunduh! Buka untuk menyimpan ke kalender HP.");
 }
 
 function openDetail(ev) {
@@ -2598,6 +2730,58 @@ onMounted(() => {
   font-size: 1rem;
   font-weight: 800;
   color: #053323;
+}
+
+.kal-grid-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.kal-today-btn {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.kal-today-btn:hover {
+  background: #d1fae5;
+  border-color: #34d399;
+}
+
+.kal-day-cell.is-today {
+  background: #f0fdf7;
+  box-shadow: inset 0 0 0 1.5px #d4a017;
+}
+
+.kal-day-cell.is-today .kal-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #064e3b;
+  color: #ffffff;
+}
+
+.kal-detail-utils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.kal-btn-sm {
+  min-height: 34px;
+  padding: 0.36rem 0.75rem;
+  font-size: 0.8rem;
 }
 
 .kal-icon-btn {

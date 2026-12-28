@@ -442,3 +442,131 @@ export function buildAnnualPrintMatrix(year, events = []) {
     attendanceNotes,
   };
 }
+
+const DEFAULT_PUBLIC_SITE = "https://www.tpqamanahsawotratap.com";
+
+// Formats a clean WhatsApp-ready summary (strictly excludes internal/proposed/cancelled/attendance items
+// so staff never accidentally paste private internal notes or personal student data to parent groups).
+export function buildKalenderWaSummary({
+  year,
+  monthKey = "",
+  events = [],
+  siteUrl = DEFAULT_PUBLIC_SITE,
+} = {}) {
+  const cleanSite = String(siteUrl || DEFAULT_PUBLIC_SITE).replace(/\/$/, "");
+  const safeEvents = (events || []).filter(
+    (ev) =>
+      ev &&
+      !ev.isAttendanceLayer &&
+      ev.visibility !== "internal" &&
+      ev.category !== "internal" &&
+      ev.status !== "proposed" &&
+      ev.status !== "cancelled" &&
+      (!monthKey || ev.targetMonth === monthKey),
+  );
+
+  const scopeTitle = monthKey
+    ? formatMonthHeading(monthKey)
+    : `Tahun ${year || defaultKalenderYear()}`;
+
+  const lines = [
+    "Assalamu'alaikum warahmatullahi wabarakatuh.",
+    "",
+    `📅 *Info Kalender TPQ Amanah — ${scopeTitle}*`,
+  ];
+
+  if (!safeEvents.length) {
+    lines.push("• Belum ada agenda khusus pada periode ini (KBM berjalan rutin Senin–Jumat).");
+  } else {
+    for (const ev of safeEvents.slice(0, 16)) {
+      const tent = ev.status === "tentative" ? " _(Tentatif)_" : "";
+      const impact = ev.kbmImpact === "libur" && ev.category !== "libur" ? " [KBM Libur]" : "";
+      lines.push(`• *${ev.whenLabel}*: ${ev.title}${tent}${impact}`);
+    }
+    if (safeEvents.length > 16) {
+      lines.push(`• ...dan ${safeEvents.length - 16} agenda lainnya`);
+    }
+  }
+
+  lines.push(
+    "",
+    "⏰ Sesi Sore: 15:30–17:00 WIB | Sesi Malam: 18:00–19:30 WIB (Kamis Malam: Yasin & Tahlil)",
+    `🔗 Lihat kalender lengkap: ${cleanSite}/kalender`,
+    "",
+    "_TPQ Amanah Sawotratap_",
+  );
+
+  return lines.join("\n");
+}
+
+export function buildSingleEventWaText(ev, siteUrl = DEFAULT_PUBLIC_SITE) {
+  const cleanSite = String(siteUrl || DEFAULT_PUBLIC_SITE).replace(/\/$/, "");
+  const lines = [
+    `📅 *${ev?.title || "Agenda TPQ Amanah"}*`,
+    `• Waktu: ${ev?.whenLabel || "Tanggal menyusul"}`,
+    ...(ev?.categoryLabel ? [`• Kategori: ${ev.categoryLabel}`] : []),
+    ...(ev?.kbmImpact === "libur" ? ["• Status KBM: Libur mengaji"] : []),
+    ...(ev?.kbmImpact === "pengganti" ? ["• Status KBM: Penyesuaian jadwal"] : []),
+    ...(ev?.description ? ["", ev.description] : []),
+    "",
+    `Kalender lengkap: ${cleanSite}/kalender`,
+  ];
+  return lines.join("\n");
+}
+
+function escapeIcsText(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function addOneDayCompact(iso) {
+  const ms = Date.parse(`${iso}T00:00:00Z`) + 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10).replace(/-/g, "");
+}
+
+// RFC 5545 all-day .ics file for Google Calendar / Apple Calendar / HP Calendar
+export function buildEventIcs(ev, { siteUrl = DEFAULT_PUBLIC_SITE, now = new Date() } = {}) {
+  if (!ev?.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) return "";
+  const dtStart = ev.startDate.replace(/-/g, "");
+  const endSource = ev.endDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.endDate) && ev.endDate >= ev.startDate
+    ? ev.endDate
+    : ev.startDate;
+  const dtEnd = addOneDayCompact(endSource);
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const uid = `${String(ev.id || dtStart).replace(/[^a-zA-Z0-9_-]/g, "")}@tpqamanahsawotratap.com`;
+  const cleanSite = String(siteUrl || DEFAULT_PUBLIC_SITE).replace(/\/$/, "");
+  const desc = [
+    ev.description || "",
+    ev.categoryLabel ? `Kategori: ${ev.categoryLabel}` : "",
+    `Info lengkap: ${cleanSite}/kalender`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//TPQ Amanah Sawotratap//Kalender TPQ//ID",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${dtStart}`,
+    `DTEND;VALUE=DATE:${dtEnd}`,
+    `SUMMARY:${escapeIcsText(ev.title || "Agenda TPQ Amanah")}`,
+    `DESCRIPTION:${escapeIcsText(desc)}`,
+    "LOCATION:TPQ Amanah Sawotratap\\, Jl. Kertanegara No. 20\\, Gedangan\\, Sidoarjo",
+    "BEGIN:VALARM",
+    "TRIGGER:-P1D",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:Pengingat besok: ${escapeIcsText(ev.title || "Agenda TPQ Amanah")}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}
