@@ -581,6 +581,7 @@
                 'is-sunday': !cell.empty && cell.isSunday,
                 'is-weekend': !cell.empty && cell.isWeekend,
                 'is-holiday': !cell.empty && dayHasHoliday(cell.dateStr),
+                'has-proposed': !cell.empty && mode === 'staff' && dayHasProposed(cell.dateStr),
                 'is-selected': !cell.empty && selectedDateStr === cell.dateStr,
                 'has-day-events': !cell.empty && eventsOnDate(filteredEvents, cell.dateStr).length > 0,
               }"
@@ -608,11 +609,11 @@
                     :key="ev.id"
                     type="button"
                     class="kal-day-chip"
-                    :class="`tone-${ev.categoryTone || 'emerald'}`"
-                    :title="ev.title"
+                    :class="[`tone-${ev.categoryTone || 'emerald'}`, { 'is-proposed': ev.status === 'proposed' }]"
+                    :title="ev.status === 'proposed' ? `Usulan (belum resmi): ${ev.title}` : ev.title"
                     @click.stop="openDetail(ev)"
                   >
-                    {{ ev.title }}
+                    <template v-if="ev.status === 'proposed'">Usulan · </template>{{ ev.title }}
                   </button>
                   <span
                     v-if="eventsOnDate(filteredEvents, cell.dateStr).length > 3"
@@ -622,7 +623,7 @@
                   </span>
                 </div>
 
-                <!-- Mobile: clean color-coded indicator dots (tapping date shows full list below) -->
+                <!-- Mobile: clean color-coded indicator dots (hollow ring for unconfirmed guru proposals) -->
                 <div
                   v-if="eventsOnDate(filteredEvents, cell.dateStr).length"
                   class="kal-day-dots"
@@ -632,7 +633,7 @@
                     v-for="ev in eventsOnDate(filteredEvents, cell.dateStr).slice(0, 4)"
                     :key="`dot-${ev.id}`"
                     class="kal-day-dot"
-                    :class="`tone-${ev.categoryTone || 'emerald'}`"
+                    :class="[`tone-${ev.categoryTone || 'emerald'}`, { 'is-proposed': ev.status === 'proposed' }]"
                   ></span>
                 </div>
               </template>
@@ -645,40 +646,20 @@
               <i class="kal-dot-swatch" :class="`tone-${CATEGORY_META[catKey].tone}`" aria-hidden="true"></i>
               <span>{{ CATEGORY_META[catKey].short }}</span>
             </span>
+            <span v-if="mode === 'staff'" class="kal-dot-legend-item">
+              <i class="kal-dot-swatch is-proposed" aria-hidden="true"></i>
+              <span>Usulan (belum resmi)</span>
+            </span>
           </div>
 
-          <!-- Mobile Selected-Day Agenda Drawer (tappable full titles & actions) -->
-          <div v-if="selectedDateStr" class="kal-mobile-day-panel">
-            <div class="kal-mobile-day-head">
-              <h3>{{ selectedDayLabel }}</h3>
-              <button
-                v-if="mode === 'staff'"
-                type="button"
-                class="kal-btn kal-btn-ghost kal-btn-xs"
-                @click="openCreateForm({ startDate: selectedDateStr })"
-              >
-                + Tambah
-              </button>
-            </div>
-            <div v-if="selectedDayEvents.length" class="kal-tentative-list">
-              <button
-                v-for="ev in selectedDayEvents"
-                :key="`mob-${ev.id}`"
-                type="button"
-                class="kal-tentative-row"
-                @click="openDetail(ev)"
-              >
-                <span class="kal-badge" :class="`tone-${ev.categoryTone}`">
-                  {{ CATEGORY_META[ev.category]?.short || ev.categoryLabel }}
-                </span>
-                <span class="kal-tentative-title">{{ ev.title }}</span>
-                <span v-if="ev.status !== 'confirmed'" class="kal-badge tone-slate">{{ ev.statusLabel }}</span>
-              </button>
-            </div>
-            <p v-else class="kal-mobile-day-empty">
-              Tidak ada agenda khusus pada tanggal ini.
-            </p>
-          </div>
+          <p class="kal-grid-tap-tip">
+            <template v-if="mode === 'staff'">
+              Ketuk tanggal mana saja untuk langsung melihat agenda/usulan guru atau menambahkan kegiatan tanpa perlu gulir.
+            </template>
+            <template v-else>
+              Ketuk tanggal mana saja untuk langsung melihat detail agenda pada hari tersebut.
+            </template>
+          </p>
 
           <!-- Tentative / undated items for this month -->
           <div v-if="currentMonthTentative.length" class="kal-month-tentative">
@@ -1066,6 +1047,244 @@
       </div>
     </Teleport>
 
+    <!-- MODAL 0: Instant Day Sheet when tapping any date in Monthly Grid (Zero-scroll UX) -->
+    <Teleport to="body">
+      <div
+        v-if="daySheetOpen && selectedDateStr"
+        class="kal-overlay"
+        @click.self="closeDaySheet"
+        @keydown.esc.stop="closeDaySheet"
+      >
+        <section
+          class="kal-modal kal-day-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kal-day-sheet-title"
+        >
+          <span class="kal-sheet-handle" aria-hidden="true"></span>
+          <header class="kal-modal-head">
+            <div>
+              <h2 id="kal-day-sheet-title" class="kal-modal-title">{{ selectedDayLabel }}</h2>
+              <p class="kal-ds-sub">{{ selectedDayKbmHint }}</p>
+            </div>
+            <button type="button" class="kal-close-btn" aria-label="Tutup" @click="closeDaySheet">×</button>
+          </header>
+
+          <div class="kal-modal-body">
+            <!-- Notice if colleague(s) already submitted unconfirmed proposal(s) on this date -->
+            <div v-if="mode === 'staff' && daySheetProposals.length" class="kal-ds-proposal-alert" role="status">
+              <span class="kal-ds-alert-dot" aria-hidden="true"></span>
+              <p>
+                <strong>Ada {{ daySheetProposals.length }} usulan guru (belum resmi)</strong> pada tanggal ini.
+                <template v-if="isAdmin">
+                  Anda bisa langsung menetapkan atau meninjau di bawah.
+                </template>
+                <template v-else>
+                  Cek isinya dulu agar tidak dobel usulan — ketuk untuk melihat detail atau ikut catatan diskusi.
+                </template>
+              </p>
+            </div>
+
+            <!-- Existing agendas & proposals on this date -->
+            <div v-if="daySheetEvents.length" class="kal-ds-list">
+              <article
+                v-for="ev in daySheetEvents"
+                :key="`ds-${ev.id}`"
+                class="kal-ds-card"
+                :class="{ 'is-proposed': ev.status === 'proposed', 'is-holiday-sys': ev.category === 'libur' }"
+              >
+                <div class="kal-ds-card-top">
+                  <div class="kal-ds-badges">
+                    <span class="kal-badge" :class="`tone-${ev.categoryTone || 'emerald'}`">
+                      {{ CATEGORY_META[ev.category]?.short || ev.categoryLabel }}
+                    </span>
+                    <span v-if="ev.status === 'proposed'" class="kal-badge tone-amber">
+                      Usulan · Belum Resmi
+                    </span>
+                    <span v-else-if="ev.status !== 'confirmed'" class="kal-badge tone-slate">
+                      {{ ev.statusLabel }}
+                    </span>
+                    <span v-else-if="mode === 'staff' && !ev.isSystemLayer" class="kal-badge tone-emerald">
+                      Resmi
+                    </span>
+                  </div>
+                </div>
+
+                <h3 class="kal-ds-card-title">{{ ev.title }}</h3>
+
+                <p v-if="ev.status === 'proposed' && ev.createdByName" class="kal-ds-meta">
+                  Diusulkan oleh <strong>{{ ev.createdByName }}</strong>
+                  <template v-if="ev.notes?.length"> · {{ ev.notes.length }} catatan diskusi</template>
+                </p>
+                <p v-else-if="ev.notes?.length && mode === 'staff'" class="kal-ds-meta">
+                  {{ ev.notes.length }} catatan persiapan asatidz
+                </p>
+
+                <p v-if="ev.description" class="kal-ds-desc">{{ ev.description }}</p>
+
+                <div class="kal-ds-card-actions">
+                  <template v-if="mode === 'staff' && isAdmin && ev.status === 'proposed'">
+                    <button
+                      type="button"
+                      class="kal-btn kal-btn-primary kal-btn-xs"
+                      :disabled="busyAction"
+                      @click="approveProposal(ev)"
+                    >
+                      ✓ Tetapkan Resmi
+                    </button>
+                    <button
+                      type="button"
+                      class="kal-btn kal-btn-danger-ghost kal-btn-xs"
+                      :disabled="busyAction"
+                      @click="rejectProposal(ev)"
+                    >
+                      Tolak
+                    </button>
+                  </template>
+                  <button
+                    type="button"
+                    class="kal-btn kal-btn-ghost kal-btn-xs"
+                    @click="openDetailFromDaySheet(ev)"
+                  >
+                    {{
+                      mode === "staff"
+                        ? ev.status === "proposed"
+                          ? "Lihat & Diskusi"
+                          : "Detail & Catatan"
+                        : "Lihat Detail"
+                    }}
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <p v-else-if="mode !== 'staff'" class="kal-ds-empty">
+              Tidak ada agenda khusus pada tanggal ini.
+            </p>
+
+            <!-- Staff Quick Action / Inline Composer (Auto-open on empty date, 1-tap toggle on non-empty date) -->
+            <template v-if="mode === 'staff'">
+              <button
+                v-if="daySheetEvents.length && !showQuickComposer"
+                type="button"
+                class="kal-btn kal-btn-primary kal-ds-add-btn"
+                @click="openQuickComposer()"
+              >
+                + {{ isAdmin ? "Tambah Agenda Lain di Tanggal Ini" : "Usulkan Agenda Lain di Tanggal Ini" }}
+              </button>
+
+              <form
+                v-if="showQuickComposer"
+                class="kal-quick-form"
+                @submit.prevent="submitQuickForm"
+              >
+                <div class="kal-quick-head">
+                  <h3>
+                    {{
+                      isAdmin
+                        ? daySheetEvents.length
+                          ? "Tambah Agenda Baru di Tanggal Ini"
+                          : "Langsung Tambah Agenda Resmi"
+                        : daySheetEvents.length
+                          ? "Usulkan Agenda Lain di Tanggal Ini"
+                          : "Langsung Usulkan Agenda"
+                    }}
+                  </h3>
+                  <button
+                    v-if="daySheetEvents.length"
+                    type="button"
+                    class="kal-quick-cancel"
+                    @click="showQuickComposer = false"
+                  >
+                    Tutup form
+                  </button>
+                </div>
+
+                <p v-if="!isAdmin" class="kal-quick-note">
+                  Usulan akan tampil bertanda <strong>belum resmi</strong> agar guru lain tahu, dan otomatis mengabari Admin lewat WhatsApp.
+                </p>
+
+                <div class="kal-field">
+                  <label for="kal-q-title">Judul Kegiatan / Agenda *</label>
+                  <input
+                    id="kal-q-title"
+                    v-model="quickForm.title"
+                    type="text"
+                    maxlength="140"
+                    required
+                    class="kal-input"
+                    placeholder="Contoh: Peringatan Isra' Mi'raj 1448 H"
+                  />
+                </div>
+
+                <div class="kal-field">
+                  <label>Kategori</label>
+                  <div class="kal-quick-cats">
+                    <button
+                      v-for="catKey in visibleCategoryKeys"
+                      :key="`qcat-${catKey}`"
+                      type="button"
+                      class="kal-pill-btn kal-quick-cat-btn"
+                      :class="[`tone-${CATEGORY_META[catKey].tone}`, { 'is-active': quickForm.category === catKey }]"
+                      @click="selectQuickCategory(catKey)"
+                    >
+                      {{ CATEGORY_META[catKey].short }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="kal-field">
+                  <label for="kal-q-desc">Keterangan Singkat (opsional)</label>
+                  <textarea
+                    id="kal-q-desc"
+                    v-model="quickForm.description"
+                    rows="2"
+                    maxlength="1000"
+                    class="kal-input kal-textarea"
+                    placeholder="Catatan singkat waktu, peserta, atau usulan teknis..."
+                  ></textarea>
+                </div>
+
+                <div class="kal-checks kal-quick-checks">
+                  <label v-if="isAdmin" class="kal-check-row">
+                    <input v-model="quickForm.markAsHoliday" type="checkbox" />
+                    <span>Sinkronkan sebagai <strong>Hari Libur TPQ</strong></span>
+                  </label>
+                  <label class="kal-check-row">
+                    <input v-model="quickForm.remindH3" type="checkbox" />
+                    <span>Pengingat WhatsApp otomatis <strong>H-3</strong></span>
+                  </label>
+                </div>
+
+                <div class="kal-quick-foot">
+                  <button
+                    type="button"
+                    class="kal-btn kal-btn-ghost kal-btn-sm"
+                    @click="expandQuickToFullForm"
+                  >
+                    Opsi lengkap ↗
+                  </button>
+                  <button
+                    type="submit"
+                    class="kal-btn kal-btn-primary kal-btn-sm"
+                    :disabled="savingForm || quickForm.title.trim().length < 2"
+                  >
+                    {{
+                      savingForm
+                        ? "Menyimpan..."
+                        : isAdmin
+                          ? "Simpan Agenda"
+                          : "Kirim Usulan"
+                    }}
+                  </button>
+                </div>
+              </form>
+            </template>
+          </div>
+        </section>
+      </div>
+    </Teleport>
+
     <!-- MODAL 2: Form Tambah / Usulkan / Edit Agenda (Staff Only) -->
     <Teleport to="body">
       <div
@@ -1336,6 +1555,16 @@ const submittingNote = ref(false);
 const showFormModal = ref(false);
 const editingId = ref(null);
 const savingForm = ref(false);
+const daySheetOpen = ref(false);
+const showQuickComposer = ref(false);
+
+const quickForm = reactive({
+  title: "",
+  category: "phbi",
+  description: "",
+  markAsHoliday: false,
+  remindH3: false,
+});
 
 const form = reactive({
   title: "",
@@ -1445,8 +1674,18 @@ const currentMonthTentative = computed(() =>
   ),
 );
 
-const selectedDayEvents = computed(() =>
-  selectedDateStr.value ? eventsOnDate(filteredEvents.value, selectedDateStr.value) : [],
+const daySheetEvents = computed(() => {
+  if (!selectedDateStr.value) return [];
+  // Always read all active events on the tapped date (ignoring temporary category filter pills)
+  // so staff NEVER misses an existing agenda or another teacher's proposal on that date.
+  return eventsOnDate(
+    combinedCalendarEvents.value.filter((ev) => ev && ev.status !== "cancelled"),
+    selectedDateStr.value,
+  );
+});
+
+const daySheetProposals = computed(() =>
+  daySheetEvents.value.filter((ev) => ev.status === "proposed"),
 );
 
 const selectedDayLabel = computed(() => {
@@ -1457,8 +1696,119 @@ const selectedDayLabel = computed(() => {
   return `${dayNames[dt.getUTCDay()]}, ${d} ${MONTH_NAMES_ID[m - 1]} ${y}`;
 });
 
+const selectedDayKbmHint = computed(() => {
+  if (!selectedDateStr.value || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDateStr.value)) return "";
+  if (daySheetEvents.value.some((ev) => ev.category === "libur" || ev.kbmImpact === "libur")) {
+    return "Hari Libur TPQ · KBM diliburkan.";
+  }
+  const [y, m, d] = selectedDateStr.value.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (dow === 0 || dow === 6) return "Akhir pekan · Tidak ada KBM rutin.";
+  if (dow === 4) return "KBM Sore (15:30–17:00) · Kamis Malam: Yasin & Tahlil (18:00–19:30 WIB).";
+  return "KBM At-Tartil rutin · Sore 15:30–17:00 & Malam 18:00–19:30 WIB.";
+});
+
+function resetQuickForm() {
+  quickForm.title = "";
+  quickForm.category = "kbm";
+  quickForm.description = "";
+  quickForm.markAsHoliday = false;
+  quickForm.remindH3 = false;
+}
+
+function selectQuickCategory(catKey) {
+  quickForm.category = catKey;
+  if (catKey === "libur" && isAdmin.value) {
+    quickForm.markAsHoliday = true;
+  } else if (catKey !== "libur") {
+    quickForm.markAsHoliday = false;
+  }
+}
+
+function openQuickComposer() {
+  resetQuickForm();
+  showQuickComposer.value = true;
+}
+
 function selectDayCell(dateStr) {
   selectedDateStr.value = dateStr;
+  resetQuickForm();
+  // On empty dates for staff, open the quick composer immediately (1 tap total!);
+  // On dates that already have agendas/proposals, show those first so staff sees them before adding.
+  const existing = eventsOnDate(
+    combinedCalendarEvents.value.filter((ev) => ev && ev.status !== "cancelled"),
+    dateStr,
+  );
+  showQuickComposer.value = props.mode === "staff" && existing.length === 0;
+  daySheetOpen.value = true;
+}
+
+function closeDaySheet() {
+  daySheetOpen.value = false;
+  showQuickComposer.value = false;
+}
+
+function openDetailFromDaySheet(ev) {
+  daySheetOpen.value = false;
+  showQuickComposer.value = false;
+  openDetail(ev);
+}
+
+function expandQuickToFullForm() {
+  const dateStr = selectedDateStr.value;
+  const preset = {
+    startDate: dateStr,
+    title: quickForm.title,
+    category: quickForm.category,
+    description: quickForm.description,
+    markAsHoliday: quickForm.markAsHoliday,
+    remindH3: quickForm.remindH3,
+  };
+  daySheetOpen.value = false;
+  showQuickComposer.value = false;
+  openCreateForm(preset);
+}
+
+async function submitQuickForm() {
+  if (savingForm.value || !selectedDateStr.value) return;
+  const title = quickForm.title.trim();
+  if (title.length < 2) return;
+  savingForm.value = true;
+  try {
+    const payload = {
+      title,
+      category: quickForm.category,
+      visibility: quickForm.category === "internal" ? "internal" : "public",
+      startDate: selectedDateStr.value,
+      endDate: null,
+      targetMonth: selectedDateStr.value.slice(0, 7),
+      kbmImpact: quickForm.category === "libur" ? "libur" : "normal",
+      remindH3: quickForm.remindH3,
+      description: quickForm.description.trim(),
+    };
+    if (isAdmin.value) {
+      payload.status = "confirmed";
+      payload.markAsHoliday = quickForm.markAsHoliday;
+    }
+
+    await api.post("/kalender/events", payload);
+    toast.success(
+      isAdmin.value
+        ? "Agenda resmi berhasil ditambahkan ke Kalender TPQ"
+        : "Usulan agenda terkirim! Admin TPQ telah dikabari via WhatsApp.",
+    );
+    resetQuickForm();
+    showQuickComposer.value = false;
+    await fetchCalendar();
+  } catch (err) {
+    toast.error(err?.response?.data?.error || "Gagal menyimpan agenda");
+  } finally {
+    savingForm.value = false;
+  }
+}
+
+function dayHasProposed(dateStr) {
+  return eventsOnDate(filteredEvents.value, dateStr).some((ev) => ev.status === "proposed");
 }
 
 function autoPickDefaultDayInMonth() {
@@ -1689,18 +2039,20 @@ function onCategoryChange() {
 
 function openCreateForm(preset = {}) {
   editingId.value = null;
-  form.title = "";
-  form.category = "kbm";
-  form.visibility = "public";
+  form.title = preset.title || "";
+  form.category = preset.category || "kbm";
+  form.visibility = form.category === "internal" ? "internal" : "public";
   form.dateMode = preset.startDate ? "exact" : "exact";
   form.startDate = preset.startDate || "";
   form.endDate = "";
-  form.targetMonth = `${activeYear.value}-${String(selectedMonthIdx.value + 1).padStart(2, "0")}`;
-  form.kbmImpact = "normal";
+  form.targetMonth = preset.startDate
+    ? preset.startDate.slice(0, 7)
+    : `${activeYear.value}-${String(selectedMonthIdx.value + 1).padStart(2, "0")}`;
+  form.kbmImpact = form.category === "libur" ? "libur" : "normal";
   form.status = isAdmin.value ? "confirmed" : "proposed";
-  form.markAsHoliday = false;
-  form.remindH3 = false;
-  form.description = "";
+  form.markAsHoliday = Boolean(preset.markAsHoliday);
+  form.remindH3 = Boolean(preset.remindH3);
+  form.description = preset.description || "";
   showFormModal.value = true;
 }
 
@@ -2516,6 +2868,23 @@ onMounted(() => {
 .kal-dot-swatch.tone-slate {
   background: #64748b;
 }
+.kal-dot-swatch.is-proposed {
+  background: #fffbeb;
+  border: 1.5px solid #d97706;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+}
+
+.kal-grid-tap-tip {
+  margin: 0;
+  padding: 0.45rem 0.9rem 0.65rem;
+  background: #fbfdfb;
+  border-top: 1px dashed #e2ede6;
+  font-size: 0.74rem;
+  color: #547366;
+  line-height: 1.4;
+}
 
 /* List View */
 .kal-months-stack {
@@ -2941,7 +3310,12 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  cursor: pointer;
   transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.kal-day-cell:not(.is-empty):hover {
+  background: #f3faf6;
 }
 
 .kal-day-cell:nth-child(7n) {
@@ -2950,6 +3324,7 @@ onMounted(() => {
 
 .kal-day-cell.is-empty {
   background: #fbfcfb;
+  cursor: default;
 }
 
 .kal-day-cell.is-weekend {
@@ -2964,11 +3339,12 @@ onMounted(() => {
   background: #fff5f5;
 }
 
-.kal-day-dots {
-  display: none;
+.kal-day-cell.has-proposed {
+  background: #fffdf4;
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.34);
 }
 
-.kal-mobile-day-panel {
+.kal-day-dots {
   display: none;
 }
 
@@ -3063,6 +3439,12 @@ onMounted(() => {
 .kal-day-chip.tone-slate {
   background: #e2e8f0;
   color: #334155;
+}
+
+.kal-day-chip.is-proposed {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px dashed #d97706;
 }
 
 .kal-day-more {
@@ -3199,6 +3581,206 @@ onMounted(() => {
   font-weight: 800;
   color: #053323;
   line-height: 1.3;
+}
+
+/* Instant Tap-Date Day Sheet */
+.kal-sheet-handle {
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd9d2;
+  margin: 0.55rem auto 0;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .kal-sheet-handle {
+    display: none;
+  }
+}
+
+.kal-ds-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.77rem;
+  color: #4f6f62;
+  line-height: 1.35;
+}
+
+.kal-ds-proposal-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.8rem;
+  background: #fffbeb;
+  border: 1px solid #f5d08a;
+  color: #78350f;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.kal-ds-proposal-alert p {
+  margin: 0;
+}
+
+.kal-ds-alert-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 0.28rem;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 2px solid #d97706;
+  flex-shrink: 0;
+}
+
+.kal-ds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.kal-ds-card {
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid #dce8e1;
+  background: #fbfdfb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.kal-ds-card.is-proposed {
+  background: #fffdf5;
+  border: 1.5px dashed #eab308;
+}
+
+.kal-ds-card.is-holiday-sys {
+  background: #fffafa;
+  border-color: #fecdd3;
+}
+
+.kal-ds-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.kal-ds-card-title {
+  margin: 0.1rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #053323;
+  line-height: 1.3;
+}
+
+.kal-ds-meta {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #547266;
+}
+
+.kal-ds-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #365246;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kal-ds-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.kal-ds-empty {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: 0.8rem;
+  background: #f6faf8;
+  border: 1px solid #e1ede6;
+  font-size: 0.84rem;
+  color: #4f6c60;
+  text-align: center;
+}
+
+.kal-ds-add-btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 42px;
+}
+
+.kal-quick-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: 0.85rem 0.9rem;
+  border-radius: 0.9rem;
+  background: #f6faf8;
+  border: 1px solid #d5e6dc;
+}
+
+.kal-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kal-quick-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #053323;
+}
+
+.kal-quick-cancel {
+  border: 0;
+  background: transparent;
+  color: #547266;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+}
+
+.kal-quick-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #78350f;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.65rem;
+}
+
+.kal-quick-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.kal-quick-cat-btn {
+  font-size: 0.74rem;
+  padding: 0.28rem 0.62rem;
+}
+
+.kal-quick-checks {
+  gap: 0.45rem;
+}
+
+.kal-quick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
 }
 
 .kal-close-btn {
@@ -3661,33 +4243,12 @@ onMounted(() => {
     background: #64748b;
   }
 
-  .kal-mobile-day-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    padding: 0.85rem 0.9rem;
-    border-top: 1px solid #e0ece5;
-    background: #f9fcfa;
-  }
-
-  .kal-mobile-day-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .kal-mobile-day-head h3 {
-    margin: 0;
-    font-size: 0.86rem;
-    font-weight: 800;
-    color: #053323;
-  }
-
-  .kal-mobile-day-empty {
-    margin: 0;
-    font-size: 0.8rem;
-    color: #5b786c;
+  .kal-day-dot.is-proposed {
+    width: 7px;
+    height: 7px;
+    background: #fffbeb;
+    border: 1.5px solid #d97706;
+    box-sizing: border-box;
   }
 
   .kal-agenda-item {
