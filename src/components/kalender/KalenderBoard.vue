@@ -2370,7 +2370,12 @@ onMounted(() => {
   gap: 0.45rem;
   overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kal-filter-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .kal-pill-btn {
@@ -3352,21 +3357,138 @@ onMounted(() => {
     display: none;
   }
 
+  .kal-screen-ui {
+    gap: 0.85rem;
+  }
+
+  .kal-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .kal-head-main {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .kal-head-actions {
+    width: 100%;
+    gap: 0.45rem;
+  }
+
+  .kal-head-actions .kal-btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+    padding: 0.42rem 0.72rem;
+    font-size: 0.8rem;
+  }
+
+  .kal-year-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .kal-year-btn {
+    text-align: center;
+  }
+
+  .kal-legend {
+    padding: 0.7rem 0.85rem;
+    font-size: 0.8rem;
+  }
+
+  .kal-classes-toggle {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .kal-classes-note {
+    display: block;
+    width: 100%;
+    font-size: 0.73rem;
+  }
+
   .kal-toolbar {
     padding: 0.75rem;
+    gap: 0.6rem;
   }
 
   .kal-toolbar-top {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.55rem;
+  }
+
+  .kal-toolbar-top > .kal-seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  .kal-toolbar-top > .kal-seg .kal-seg-btn {
+    text-align: center;
+    padding: 0.42rem 0.4rem;
   }
 
   .kal-toolbar-right {
+    flex: 0 0 auto;
+    width: 100%;
+    flex-wrap: nowrap;
     justify-content: space-between;
+    gap: 0.45rem;
   }
 
   .kal-search-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
     max-width: none;
+    height: 38px;
+  }
+
+  .kal-view-seg {
+    flex-shrink: 0;
+  }
+
+  .kal-view-seg .kal-seg-btn {
+    padding: 0.4rem 0.62rem;
+  }
+
+  .kal-toggle-holiday {
+    margin-left: 0;
+    padding: 0.3rem 0.68rem;
+    border-radius: 999px;
+    border: 1px solid #d4e3db;
+    background: #f8fbf9;
+    font-size: 0.76rem;
+  }
+
+  .kal-month-strip {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .kal-month-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .kal-month-tab {
+    flex: 0 0 50px;
+    padding: 0.42rem 0.3rem;
+  }
+
+  .kal-grid-header {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .kal-grid-title {
+    font-size: 0.92rem;
+  }
+
+  .kal-agenda-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
   }
 
   .kal-day-cell {
