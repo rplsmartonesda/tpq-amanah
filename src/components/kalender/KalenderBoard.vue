@@ -419,7 +419,7 @@
               :class="{ 'is-active': semester === 'all' }"
               @click="semester = 'all'"
             >
-              Semua ({{ combinedCalendarEvents.length }})
+              Semua ({{ semesterCounts.all }})
             </button>
             <button
               type="button"
@@ -427,7 +427,7 @@
               :class="{ 'is-active': semester === '1' }"
               @click="semester = '1'"
             >
-              Smt 1 <span class="kal-hide-xs">(Jan–Jun)</span>
+              Smt 1 <span class="kal-hide-xs">(Jan–Jun)</span> ({{ semesterCounts.smt1 }})
             </button>
             <button
               type="button"
@@ -435,7 +435,7 @@
               :class="{ 'is-active': semester === '2' }"
               @click="semester = '2'"
             >
-              Smt 2 <span class="kal-hide-xs">(Jul–Des)</span>
+              Smt 2 <span class="kal-hide-xs">(Jul–Des)</span> ({{ semesterCounts.smt2 }})
             </button>
           </div>
 
@@ -490,6 +490,7 @@
             type="button"
             class="kal-pill-btn"
             :class="[`tone-${CATEGORY_META[catKey].tone}`, { 'is-active': category === catKey }]"
+            :title="CATEGORY_META[catKey].desc"
             @click="category = category === catKey ? 'all' : catKey; statusFilter = 'all'"
           >
             {{ CATEGORY_META[catKey].short }}
@@ -520,23 +521,27 @@
             <span>Libur Nasional</span>
           </label>
         </div>
+
+        <p v-if="category !== 'all' && CATEGORY_META[category]?.desc" class="kal-cat-hint">
+          <strong>{{ CATEGORY_META[category].label }}:</strong> {{ CATEGORY_META[category].desc }}
+        </p>
       </section>
 
       <!-- VIEW 1: Monthly Grid View (Hidden in Print; Print always prints structured List) -->
       <section v-if="viewMode === 'month'" class="kal-month-view no-print">
         <div class="kal-month-strip" role="tablist" aria-label="Pilih bulan">
           <button
-            v-for="(mName, idx) in SHORT_MONTHS_ID"
-            :key="mName"
+            v-for="mIdx in visibleMonthIndices"
+            :key="SHORT_MONTHS_ID[mIdx]"
             type="button"
             role="tab"
-            :aria-selected="selectedMonthIdx === idx"
+            :aria-selected="selectedMonthIdx === mIdx"
             class="kal-month-tab"
-            :class="{ 'is-active': selectedMonthIdx === idx, 'has-events': monthHasEvent(idx) }"
-            @click="selectedMonthIdx = idx"
+            :class="{ 'is-active': selectedMonthIdx === mIdx, 'has-events': monthHasEvent(mIdx) }"
+            @click="selectedMonthIdx = mIdx"
           >
-            <span>{{ mName }}</span>
-            <span v-if="monthHasEvent(idx)" class="kal-month-dot" aria-hidden="true"></span>
+            <span>{{ SHORT_MONTHS_ID[mIdx] }}</span>
+            <span v-if="monthHasEvent(mIdx)" class="kal-month-dot" aria-hidden="true"></span>
           </button>
         </div>
 
@@ -632,6 +637,14 @@
                 </div>
               </template>
             </div>
+          </div>
+
+          <!-- Compact Color-Dot Legend (explains dots & abbreviations at a glance) -->
+          <div class="kal-dot-legend" aria-label="Keterangan warna titik kalender">
+            <span v-for="catKey in visibleCategoryKeys" :key="`leg-${catKey}`" class="kal-dot-legend-item">
+              <i class="kal-dot-swatch" :class="`tone-${CATEGORY_META[catKey].tone}`" aria-hidden="true"></i>
+              <span>{{ CATEGORY_META[catKey].short }}</span>
+            </span>
           </div>
 
           <!-- Mobile Selected-Day Agenda Drawer (tappable full titles & actions) -->
@@ -1344,6 +1357,27 @@ const visibleCategoryKeys = computed(() => {
   return props.mode === "staff" ? keys : keys.filter((k) => k !== "internal");
 });
 
+const visibleMonthIndices = computed(() => {
+  if (semester.value === "1") return [0, 1, 2, 3, 4, 5];
+  if (semester.value === "2") return [6, 7, 8, 9, 10, 11];
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+});
+
+const semesterCounts = computed(() => {
+  const base = filterKalenderEvents(combinedCalendarEvents.value, {
+    semester: "all",
+    category: category.value,
+    statusFilter: statusFilter.value,
+    showNationalHolidays: showNationalHolidays.value,
+    query: searchQuery.value,
+  });
+  return {
+    all: base.length,
+    smt1: base.filter((e) => e.semester === 1).length,
+    smt2: base.filter((e) => e.semester === 2).length,
+  };
+});
+
 const waliScopedAttendance = computed(() => {
   if (props.mode !== "wali") return [];
   return waliAttendance.value.filter(
@@ -1474,10 +1508,14 @@ function dayHasHoliday(dateStr) {
 }
 
 function stepMonth(delta) {
-  let next = selectedMonthIdx.value + delta;
-  if (next < 0) next = 11;
-  if (next > 11) next = 0;
-  selectedMonthIdx.value = next;
+  const list = visibleMonthIndices.value;
+  const pos = list.indexOf(selectedMonthIdx.value);
+  if (pos === -1) {
+    selectedMonthIdx.value = list[0];
+    return;
+  }
+  const nextPos = (pos + delta + list.length) % list.length;
+  selectedMonthIdx.value = list[nextPos];
 }
 
 function endpointForMode() {
@@ -1547,6 +1585,9 @@ function jumpToToday() {
   if (KALENDER_YEARS.includes(todayYear) && activeYear.value !== todayYear) {
     activeYear.value = todayYear;
     emit("update:year", todayYear);
+  }
+  if (!visibleMonthIndices.value.includes(todayMonthIdx)) {
+    semester.value = "all";
   }
   selectedMonthIdx.value = todayMonthIdx;
   selectedDateStr.value = todayIso;
@@ -1882,6 +1923,14 @@ watch(
     }
   },
 );
+
+watch(semester, () => {
+  const list = visibleMonthIndices.value;
+  if (!list.includes(selectedMonthIdx.value)) {
+    const firstWithEvent = list.find((idx) => monthHasEvent(idx));
+    selectedMonthIdx.value = firstWithEvent !== undefined ? firstWithEvent : list[0];
+  }
+});
 
 watch([activeYear, selectedMonthIdx, filteredEvents], () => {
   if (!selectedDateStr.value || !selectedDateStr.value.startsWith(currentMonthKey.value)) {
@@ -2408,6 +2457,64 @@ onMounted(() => {
   color: #36574a;
   cursor: pointer;
   padding-left: 0.4rem;
+}
+
+.kal-cat-hint {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.65rem;
+  background: #f5faf7;
+  border: 1px solid #dcebe3;
+  font-size: 0.78rem;
+  color: #264c3d;
+  line-height: 1.4;
+}
+
+.kal-dot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  padding: 0.6rem 0.9rem;
+  border-top: 1px solid #e6f0ea;
+  background: #fbfdfb;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #3f5f52;
+}
+
+.kal-dot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.kal-dot-swatch {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #059669;
+}
+
+.kal-dot-swatch.tone-amber {
+  background: #d97706;
+}
+.kal-dot-swatch.tone-rose {
+  background: #e11d48;
+}
+.kal-dot-swatch.tone-teal {
+  background: #0d9488;
+}
+.kal-dot-swatch.tone-indigo {
+  background: #4f46e5;
+}
+.kal-dot-swatch.tone-sky {
+  background: #0284c7;
+}
+.kal-dot-swatch.tone-slate {
+  background: #64748b;
 }
 
 /* List View */
@@ -3428,7 +3535,8 @@ onMounted(() => {
 
   .kal-toolbar-top > .kal-seg .kal-seg-btn {
     text-align: center;
-    padding: 0.42rem 0.4rem;
+    padding: 0.42rem 0.28rem;
+    font-size: 0.76rem;
   }
 
   .kal-toolbar-right {

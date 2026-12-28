@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  CATEGORY_META,
   KALENDER_LEGEND,
   WEEKDAY_LABELS_ID,
   buildAnnualPrintMatrix,
@@ -340,4 +341,11 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.ok(boardSrc.includes("Salin Info WA"));
   assert.ok(boardSrc.includes("Simpan ke Kalender HP (.ics)"));
   assert.ok(boardSrc.includes("Hari Ini") && boardSrc.includes("'is-today'"));
+
+  // Plain-Indonesian category labels + semester-synced monthly strip + dot legend
+  assert.ok(CATEGORY_META.kbm.short.includes("Mengaji") && CATEGORY_META.kbm.desc.length > 0);
+  assert.ok(CATEGORY_META.phbi.short.includes("Hari Besar") && CATEGORY_META.phbi.desc.length > 0);
+  assert.ok(CATEGORY_META.psb.short.includes("Pendaftaran") && CATEGORY_META.psb.desc.length > 0);
+  assert.ok(boardSrc.includes("visibleMonthIndices") && boardSrc.includes("semesterCounts.smt2"));
+  assert.ok(boardSrc.includes("kal-dot-legend") && boardSrc.includes("kal-cat-hint"));
 });

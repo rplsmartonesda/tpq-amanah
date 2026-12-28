@@ -38,13 +38,48 @@ export const SHORT_MONTHS_ID = [
 export const WEEKDAY_LABELS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 export const CATEGORY_META = {
-  kbm: { label: "KBM & Masuk Aktif", short: "KBM", tone: "emerald" },
-  ujian: { label: "Ujian & Kenaikan Jilid", short: "Ujian", tone: "amber" },
-  rapor: { label: "Rapor & Evaluasi", short: "Rapor", tone: "indigo" },
-  phbi: { label: "PHBI & Keagamaan", short: "PHBI", tone: "teal" },
-  libur: { label: "Libur TPQ", short: "Libur", tone: "rose" },
-  psb: { label: "Pendaftaran (PSB)", short: "PSB", tone: "sky" },
-  internal: { label: "Internal Asatidz", short: "Internal", tone: "slate" },
+  kbm: {
+    label: "Mengaji & Masuk Aktif (KBM)",
+    short: "Mengaji (KBM)",
+    desc: "Jadwal masuk aktif & kegiatan belajar mengaji",
+    tone: "emerald",
+  },
+  ujian: {
+    label: "Ujian & Kenaikan Jilid",
+    short: "Ujian Jilid",
+    desc: "Ujian kenaikan jilid serentak & munaqosyah",
+    tone: "amber",
+  },
+  rapor: {
+    label: "Rapor & Evaluasi",
+    short: "Rapor",
+    desc: "Pembagian Laporan Perkembangan Santri (Rapor)",
+    tone: "indigo",
+  },
+  phbi: {
+    label: "Hari Besar Islam (PHBI)",
+    short: "Hari Besar (PHBI)",
+    desc: "Peringatan Hari Besar Islam (Isra' Mi'raj, Ramadan, Maulid, dll)",
+    tone: "teal",
+  },
+  libur: {
+    label: "Hari Libur TPQ",
+    short: "Libur",
+    desc: "Libur nasional, cuti bersama, & libur khusus TPQ",
+    tone: "rose",
+  },
+  psb: {
+    label: "Pendaftaran Santri Baru (PSB)",
+    short: "Pendaftaran (PSB)",
+    desc: "Penerimaan Santri Baru TPQ Amanah",
+    tone: "sky",
+  },
+  internal: {
+    label: "Internal Asatidz",
+    short: "Internal Guru",
+    desc: "Rapat & koordinasi internal dewan asatidz",
+    tone: "slate",
+  },
 };
 
 export const STATUS_META = {
