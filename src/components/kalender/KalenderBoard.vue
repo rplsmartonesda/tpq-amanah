@@ -921,11 +921,12 @@
             </p>
 
             <div v-if="pendingProposalsList.length" class="kal-prop-sheet-foot">
-              <button type="button" class="kal-btn kal-btn-ghost kal-btn-sm" @click="filterCalendarToProposals">
+              <button
+                type="button"
+                class="kal-btn kal-btn-ghost kal-btn-sm kal-prop-filter-btn"
+                @click="filterCalendarToProposals"
+              >
                 Saring di Daftar Kalender
-              </button>
-              <button type="button" class="kal-btn kal-btn-primary kal-btn-sm" @click="closeProposalSheet">
-                Selesai
               </button>
             </div>
           </div>
@@ -2669,11 +2670,13 @@ onMounted(() => {
 
 .kal-prop-sheet-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
   padding-top: 0.4rem;
   border-top: 1px solid #e6f0ea;
+}
+
+.kal-prop-filter-btn {
+  width: 100%;
+  justify-content: center;
 }
 
 .kal-active-filter-bar {
@@ -4580,7 +4583,7 @@ onMounted(() => {
     flex-direction: column;
     gap: 5.5px;
     width: 100%;
-    font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+    font-family: "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -4615,10 +4618,12 @@ onMounted(() => {
 
   .kp-title {
     margin: 1px 0;
-    font-size: 14px;
-    font-weight: 800;
+    font-family: "Amiri", Georgia, serif;
+    font-size: 15.5px;
+    font-weight: 700;
     color: #052e20;
-    line-height: 1.15;
+    line-height: 1.12;
+    letter-spacing: 0.01em;
   }
 
   .kp-addr {
