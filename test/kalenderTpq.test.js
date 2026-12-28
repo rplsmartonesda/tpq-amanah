@@ -19,7 +19,9 @@ import {
   eventsOnDate,
   filterKalenderEvents,
   formatBadgeDate,
+  formatCompactDateRange,
   groupEventsByMonth,
+  mergeContiguousEvents,
   pickRollingAgendaItems,
   pickUpcomingPublicEvents,
   toAttendanceCalendarEvent,
@@ -235,20 +237,75 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
 
   // Countdown labels
   assert.equal(countdownLabel({ startDate: "2026-12-28" }, "2026-12-28"), "Hari ini");
+  assert.equal(
+    countdownLabel({ startDate: "2026-12-21", endDate: "2027-01-05" }, "2026-12-28"),
+    "Berlangsung",
+    "ongoing multi-day event past day 1 shows Berlangsung instead of Hari ini / H-",
+  );
+  assert.equal(
+    countdownLabel({ startDate: "2026-12-28", endDate: "2027-01-05" }, "2026-12-28"),
+    "Hari ini",
+    "day 1 of multi-day event still shows Hari ini",
+  );
   assert.equal(countdownLabel({ startDate: "2026-12-29" }, "2026-12-28"), "Besok");
   assert.equal(countdownLabel({ startDate: "2027-01-06" }, "2026-12-28"), "H-9");
   assert.equal(countdownLabel({ startDate: null, targetMonth: "2027-01" }, "2026-12-28"), "Jan · Tentatif");
 
-  // Rolling agenda picks across Dec -> Jan boundary cleanly
+  // Cross-year split holiday (Dec 21-31 + Jan 1-5) merges into 1 ongoing span without duplicate H-4
+  const mergedCrossYear = mergeContiguousEvents([
+    {
+      id: "sys_holiday_custom_2026-12-21",
+      title: "Libur Semester 1 2026/2027",
+      category: "libur",
+      source: "holiday_custom",
+      status: "confirmed",
+      startDate: "2026-12-21",
+      endDate: "2026-12-31",
+    },
+    {
+      id: "sys_holiday_custom_2027-01-01",
+      title: "Libur Semester 1 2026/2027",
+      category: "libur",
+      source: "holiday_custom",
+      status: "confirmed",
+      startDate: "2027-01-01",
+      endDate: "2027-01-05",
+    },
+  ]);
+  assert.equal(mergedCrossYear.length, 1);
+  assert.equal(mergedCrossYear[0].startDate, "2026-12-21");
+  assert.equal(mergedCrossYear[0].endDate, "2027-01-05");
+  assert.equal(formatCompactDateRange(mergedCrossYear[0]), "21 Des – 5 Jan");
+  assert.equal(countdownLabel(mergedCrossYear[0], "2026-12-28"), "Berlangsung");
+
+  // Rolling agenda merges cross-year split and picks upcoming seamlessly across Dec -> Jan
   const rolling = pickRollingAgendaItems(
     [
-      { id: "old", title: "Lama", startDate: "2026-12-01", status: "confirmed" },
-      { id: "jan6", title: "Masuk Aktif", startDate: "2027-01-06", status: "confirmed" },
-      { id: "now", title: "Libur Semester", startDate: "2026-12-26", endDate: "2027-01-05", status: "confirmed" },
+      { id: "old", title: "Lama", category: "kbm", startDate: "2026-12-01", status: "confirmed" },
+      { id: "jan6", title: "Masuk Aktif", category: "kbm", startDate: "2027-01-06", status: "confirmed" },
+      {
+        id: "hol_2026",
+        title: "Libur Semester",
+        category: "libur",
+        source: "holiday_custom",
+        startDate: "2026-12-21",
+        endDate: "2026-12-31",
+        status: "confirmed",
+      },
+      {
+        id: "hol_2027",
+        title: "Libur Semester",
+        category: "libur",
+        source: "holiday_custom",
+        startDate: "2027-01-01",
+        endDate: "2027-01-05",
+        status: "confirmed",
+      },
     ],
     "2026-12-28",
   );
-  assert.deepEqual(rolling.map((e) => e.id), ["now", "jan6"]);
+  assert.deepEqual(rolling.map((e) => e.id), ["hol_2026", "jan6"]);
+  assert.equal(rolling[0].endDate, "2027-01-05");
 
   // Child attendance converts cleanly to calendar event
   const attEv = toAttendanceCalendarEvent({

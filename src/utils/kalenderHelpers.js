@@ -244,11 +244,91 @@ export function buildCurrentWeekDays(todayIso = wibTodayIso()) {
   return days;
 }
 
+function nextIsoDay(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
+  const ms = Date.parse(`${iso}T00:00:00Z`) + 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+// Stitches identical multi-day events that were split across a year boundary (e.g., Dec 21–31 + Jan 1–5)
+// when rolling widgets combine consecutive years.
+export function mergeContiguousEvents(events = []) {
+  const seenIds = new Set();
+  const dated = [];
+  const undated = [];
+
+  for (const ev of events || []) {
+    if (!ev) continue;
+    if (ev.id && seenIds.has(ev.id)) continue;
+    if (ev.id) seenIds.add(ev.id);
+    if (ev.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+      dated.push({ ...ev });
+    } else {
+      undated.push(ev);
+    }
+  }
+
+  dated.sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const merged = [];
+  for (const ev of dated) {
+    const normTitle = String(ev.title || "").trim().toLowerCase();
+    const evEnd = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
+
+    const prev = merged.find((m) => {
+      if (String(m.title || "").trim().toLowerCase() !== normTitle) return false;
+      if (m.category !== ev.category) return false;
+      const sameOrigin =
+        m.source === ev.source ||
+        (m.category === "libur" && ev.category === "libur");
+      if (!sameOrigin) return false;
+      const mEnd = m.endDate && m.endDate >= m.startDate ? m.endDate : m.startDate;
+      return ev.startDate <= nextIsoDay(mEnd);
+    });
+
+    if (prev) {
+      const prevEnd = prev.endDate && prev.endDate >= prev.startDate ? prev.endDate : prev.startDate;
+      if (evEnd > prevEnd) {
+        prev.endDate = evEnd;
+      }
+      continue;
+    }
+
+    merged.push(ev);
+  }
+
+  return [...merged, ...undated];
+}
+
+export function formatCompactDateRange(ev) {
+  if (ev?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
+    const sd = Number(ev.startDate.slice(8, 10));
+    const sm = SHORT_MONTHS_ID[Number(ev.startDate.slice(5, 7)) - 1] || "";
+    if (ev.endDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.endDate) && ev.endDate > ev.startDate) {
+      const ed = Number(ev.endDate.slice(8, 10));
+      const em = SHORT_MONTHS_ID[Number(ev.endDate.slice(5, 7)) - 1] || "";
+      if (sm === em) return `${sd}–${ed} ${sm}`;
+      return `${sd} ${sm} – ${ed} ${em}`;
+    }
+    return `${sd} ${sm}`;
+  }
+  if (ev?.targetMonth && /^\d{4}-\d{2}$/.test(ev.targetMonth)) {
+    const mIdx = Number(ev.targetMonth.slice(5, 7)) - 1;
+    const yr = ev.targetMonth.slice(0, 4);
+    return `${SHORT_MONTHS_ID[mIdx] || ""} ${yr}`.trim();
+  }
+  return "";
+}
+
 export function countdownLabel(ev, todayIso = wibTodayIso()) {
   const today = String(todayIso || wibTodayIso());
   if (ev?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(ev.startDate)) {
     const end = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
-    if (today >= ev.startDate && today <= end) return "Hari ini";
+    if (today >= ev.startDate && today <= end) {
+      // Single-day event or day 1 of a multi-day event -> "Hari ini";
+      // Day 2..N of an ongoing multi-day event -> "Berlangsung" (avoids ambiguous H+/H-).
+      return today > ev.startDate && end > ev.startDate ? "Berlangsung" : "Hari ini";
+    }
     const diff = Math.round(
       (Date.parse(`${ev.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
     );
@@ -268,18 +348,17 @@ export function countdownLabel(ev, todayIso = wibTodayIso()) {
 export function pickRollingAgendaItems(events = [], todayIso = wibTodayIso(), { limit = 4, includeNational = true } = {}) {
   const today = String(todayIso || wibTodayIso());
   const todayMonth = today.slice(0, 7);
-  const seen = new Set();
+  const unified = mergeContiguousEvents(events);
   const candidates = [];
 
-  for (const ev of events) {
-    if (!ev || seen.has(ev.id)) continue;
+  for (const ev of unified) {
+    if (!ev) continue;
     if (ev.status === "cancelled") continue;
     if (!includeNational && ev.source === "holiday_national") continue;
     const isFutureOrActive = ev.startDate
       ? (ev.endDate || ev.startDate) >= today
       : (ev.targetMonth || "") >= todayMonth;
     if (!isFutureOrActive) continue;
-    seen.add(ev.id);
     candidates.push(ev);
   }
 

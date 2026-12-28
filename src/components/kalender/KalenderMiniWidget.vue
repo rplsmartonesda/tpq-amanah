@@ -81,7 +81,8 @@
               <span class="km-row-main">
                 <strong>{{ ev.title }}</strong>
                 <small>
-                  {{ ev.categoryLabel }}
+                  <template v-if="formatCompactDateRange(ev)">{{ formatCompactDateRange(ev) }} · </template>
+                  {{ CATEGORY_META[ev.category]?.short || ev.categoryLabel }}
                   <template v-if="ev.status === 'proposed'"> · Usulan guru</template>
                   <template v-else-if="ev.status === 'tentative'"> · Tentatif</template>
                 </small>
@@ -98,10 +99,13 @@
 import { computed, onMounted, ref } from "vue";
 import api from "@/services/api";
 import {
+  CATEGORY_META,
   MONTH_NAMES_ID,
   buildCurrentWeekDays,
   countdownLabel,
   eventsOnDate,
+  formatCompactDateRange,
+  mergeContiguousEvents,
   pickRollingAgendaItems,
   wibTodayIso,
 } from "@/utils/kalenderHelpers";
@@ -215,7 +219,7 @@ async function loadCalendarWidget() {
       }
       proposals += Number(res?.data?.summary?.pendingProposalsCount || 0);
     }
-    allEvents.value = combined;
+    allEvents.value = mergeContiguousEvents(combined);
     pendingProposals.value = proposals;
   } catch {
     allEvents.value = [];
@@ -506,12 +510,13 @@ onMounted(() => {
 
 .km-cd {
   flex-shrink: 0;
-  min-width: 58px;
+  min-width: 68px;
   text-align: center;
-  padding: 3px 6px;
+  padding: 3px 7px;
   border-radius: 7px;
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 800;
+  white-space: nowrap;
   background: #ecfdf5;
   color: #065f46;
   font-variant-numeric: tabular-nums;
