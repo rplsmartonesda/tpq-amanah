@@ -407,4 +407,6 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.ok(boardSrc.includes("kal-dot-legend") && boardSrc.includes("kal-cat-hint"));
   assert.ok(boardSrc.includes("daySheetOpen") && boardSrc.includes("Usulan · Belum Resmi"));
   assert.ok(boardSrc.includes("submitQuickForm") && boardSrc.includes("dayHasProposed"));
+  assert.ok(boardSrc.includes("proposalSheetOpen") && boardSrc.includes("kal-active-filter-bar"));
+  assert.ok(boardSrc.includes("prefers-reduced-motion") && boardSrc.includes(":focus-visible"));
 });

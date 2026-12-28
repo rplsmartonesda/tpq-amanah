@@ -211,28 +211,50 @@
           </button>
         </div>
 
-        <button
-          v-if="mode === 'staff'"
-          type="button"
-          class="kal-btn kal-btn-ghost"
-          title="Salin ringkasan agenda untuk grup WhatsApp"
-          @click="copyWaSummary"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-          <span>Salin Info WA</span>
-        </button>
+        <div class="kal-head-cta-row">
+          <button
+            v-if="mode === 'staff'"
+            type="button"
+            class="kal-btn kal-btn-primary kal-head-primary"
+            @click="openCreateForm()"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>{{ isAdmin ? "Tambah Agenda" : "Usulkan Agenda" }}</span>
+          </button>
 
-        <button type="button" class="kal-btn kal-btn-ghost" @click="printCalendar" title="Cetak Kalender A4">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 6 2 18 2 18 9" />
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-            <rect x="6" y="14" width="12" height="8" />
-          </svg>
-          <span>Cetak A4</span>
-        </button>
+          <button
+            v-if="mode === 'staff'"
+            type="button"
+            class="kal-btn kal-btn-ghost kal-btn-icon-xs"
+            title="Salin ringkasan agenda untuk grup WhatsApp"
+            aria-label="Salin ringkasan info WhatsApp"
+            @click="copyWaSummary"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span class="kal-hide-xs">Salin Info WA</span>
+          </button>
+
+          <button
+            type="button"
+            class="kal-btn kal-btn-ghost kal-btn-icon-xs"
+            title="Cetak Kalender A4"
+            aria-label="Cetak Kalender A4"
+            @click="printCalendar"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+            <span class="kal-hide-xs">Cetak A4</span>
+          </button>
+        </div>
 
         <button
           v-if="mode === 'staff' && isAdmin && activeYear === 2027 && !loading && !summary.has2027Seed"
@@ -248,56 +270,27 @@
           </svg>
           <span>{{ seeding ? "Memuat..." : "Muat Draf 2027" }}</span>
         </button>
-
-        <button
-          v-if="mode === 'staff'"
-          type="button"
-          class="kal-btn kal-btn-primary"
-          @click="openCreateForm()"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span>{{ isAdmin ? "Tambah Agenda" : "Usulkan Agenda" }}</span>
-        </button>
       </div>
     </section>
 
-    <!-- Pending Guru Proposals Alert (Staff Only) -->
-    <div
-      v-if="mode === 'staff' && !loading && summary.pendingProposalsCount > 0"
+    <!-- Pending Guru Proposals Alert (Staff Only — 1 tap opens Proposal Review Sheet immediately!) -->
+    <button
+      v-if="mode === 'staff' && !loading && pendingProposalsList.length > 0"
+      type="button"
       class="kal-proposal-bar no-print"
-      role="status"
+      @click="openProposalSheet"
     >
-      <div class="kal-proposal-bar-text">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
+      <span class="kal-proposal-bar-text">
+        <span class="kal-proposal-dot" aria-hidden="true"></span>
         <span>
-          <strong>{{ summary.pendingProposalsCount }} usulan agenda guru</strong> menunggu penetapan admin.
+          <strong>{{ pendingProposalsList.length }} usulan guru</strong> menunggu penetapan admin
         </span>
-      </div>
-      <button
-        type="button"
-        class="kal-proposal-bar-btn"
-        @click="toggleProposalFilter"
-      >
-        {{ statusFilter === "proposed" ? "Tampilkan Semua" : "Lihat Usulan" }}
-      </button>
-    </div>
-
-    <!-- Official Legend Callout -->
-    <div class="kal-legend" role="note">
-      <svg class="kal-legend-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" />
-        <line x1="12" y1="16" x2="12" y2="12" />
-        <line x1="12" y1="8" x2="12.01" y2="8" />
-      </svg>
-      <p>{{ legendText }}</p>
-    </div>
+      </span>
+      <span class="kal-proposal-bar-cta">
+        Lihat Usulan
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+      </span>
+    </button>
 
     <!-- Loading Skeleton -->
     <PageSkeleton v-if="loading" :stats="0" :rows="6" label="Memuat Kalender TPQ" />
@@ -309,53 +302,6 @@
     </div>
 
     <template v-else>
-      <!-- Live Rolling Class Assignments Strip -->
-      <section v-if="classAssignments.length" class="kal-classes-panel" aria-labelledby="kal-classes-heading">
-        <button
-          type="button"
-          class="kal-classes-toggle no-print"
-          :aria-expanded="showClassPanel"
-          @click="showClassPanel = !showClassPanel"
-        >
-          <span class="kal-classes-toggle-left">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
-            <strong id="kal-classes-heading">Pembagian Kelas &amp; Pengampu Jilid</strong>
-            <span class="kal-classes-note">Sinkron otomatis dari data pengajar</span>
-          </span>
-          <svg
-            class="kal-chevron"
-            :class="{ 'is-open': showClassPanel }"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </button>
-
-        <h2 class="kal-print-subhead">Pembagian Kelas &amp; Pengampu Jilid</h2>
-
-        <div v-show="showClassPanel" class="kal-classes-grid">
-          <div v-for="cls in classAssignments" :key="cls.classId" class="kal-class-item">
-            <span class="kal-class-label">{{ cls.label }}</span>
-            <span class="kal-class-teachers">
-              {{ cls.teachers.length ? cls.teachers.join(" & ") : "Menyusul" }}
-            </span>
-          </div>
-        </div>
-      </section>
-
       <!-- Wali Personal Attendance & Izin Integration Bar -->
       <section
         v-if="mode === 'wali' && waliChildren.length"
@@ -525,6 +471,13 @@
         <p v-if="category !== 'all' && CATEGORY_META[category]?.desc" class="kal-cat-hint">
           <strong>{{ CATEGORY_META[category].label }}:</strong> {{ CATEGORY_META[category].desc }}
         </p>
+
+        <div v-if="hasActiveFilters" class="kal-active-filter-bar" role="status">
+          <span>
+            Filter aktif: <strong>{{ activeFilterSummary }}</strong> &middot; {{ filteredEvents.length }} agenda
+          </span>
+          <button type="button" class="kal-active-reset" @click="resetFilters">Reset</button>
+        </div>
       </section>
 
       <!-- VIEW 1: Monthly Grid View (Hidden in Print; Print always prints structured List) -->
@@ -585,7 +538,12 @@
                 'is-selected': !cell.empty && selectedDateStr === cell.dateStr,
                 'has-day-events': !cell.empty && eventsOnDate(filteredEvents, cell.dateStr).length > 0,
               }"
+              :role="cell.empty ? undefined : 'button'"
+              :tabindex="cell.empty ? undefined : 0"
+              :aria-label="cell.empty ? undefined : `Tanggal ${cell.day} ${MONTH_NAMES_ID[selectedMonthIdx]} ${activeYear}`"
               @click="!cell.empty && selectDayCell(cell.dateStr)"
+              @keydown.enter.prevent="!cell.empty && selectDayCell(cell.dateStr)"
+              @keydown.space.prevent="!cell.empty && selectDayCell(cell.dateStr)"
             >
               <template v-if="!cell.empty">
                 <div class="kal-day-top">
@@ -741,6 +699,7 @@
                 tabindex="0"
                 @click="openDetail(ev)"
                 @keydown.enter.prevent="openDetail(ev)"
+                @keydown.space.prevent="openDetail(ev)"
               >
                 <div class="kal-date-box" :class="`tone-${ev.categoryTone || 'emerald'}`">
                   <span class="kal-date-main">{{ formatBadgeDate(ev).main }}</span>
@@ -805,9 +764,174 @@
           </article>
         </div>
       </section>
+
+      <!-- Supporting Reference Blocks (placed BELOW main calendar so agenda is immediately visible above the fold on mobile) -->
+      <section v-if="classAssignments.length" class="kal-classes-panel" aria-labelledby="kal-classes-heading">
+        <button
+          type="button"
+          class="kal-classes-toggle no-print"
+          :aria-expanded="showClassPanel"
+          @click="showClassPanel = !showClassPanel"
+        >
+          <span class="kal-classes-toggle-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <strong id="kal-classes-heading">Pembagian Kelas &amp; Pengampu Jilid</strong>
+            <span class="kal-classes-note">Sinkron otomatis dari data pengajar</span>
+          </span>
+          <svg
+            class="kal-chevron"
+            :class="{ 'is-open': showClassPanel }"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        <h2 class="kal-print-subhead">Pembagian Kelas &amp; Pengampu Jilid</h2>
+
+        <div v-show="showClassPanel" class="kal-classes-grid">
+          <div v-for="cls in classAssignments" :key="cls.classId" class="kal-class-item">
+            <span class="kal-class-label">{{ cls.label }}</span>
+            <span class="kal-class-teachers">
+              {{ cls.teachers.length ? cls.teachers.join(" & ") : "Menyusul" }}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Official Legend Note -->
+      <div class="kal-legend" role="note">
+        <svg class="kal-legend-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+        <p>{{ legendText }}</p>
+      </div>
     </template>
 
     </div>
+
+    <!-- MODAL 0B: Instant Proposal Review Sheet (Opens directly when tapping "Lihat Usulan" — zero scroll!) -->
+    <Teleport to="body">
+      <div
+        v-if="proposalSheetOpen"
+        class="kal-overlay"
+        @click.self="closeProposalSheet"
+        @keydown.esc.stop="closeProposalSheet"
+      >
+        <section
+          class="kal-modal kal-day-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kal-prop-sheet-title"
+        >
+          <span class="kal-sheet-handle" aria-hidden="true"></span>
+          <header class="kal-modal-head">
+            <div>
+              <h2 id="kal-prop-sheet-title" class="kal-modal-title">
+                Usulan Agenda Guru ({{ pendingProposalsList.length }})
+              </h2>
+              <p class="kal-ds-sub">
+                {{
+                  isAdmin
+                    ? "Tinjau dan tetapkan langsung usulan kegiatan dari asatidz."
+                    : "Daftar usulan yang masih menunggu penetapan Admin TPQ."
+                }}
+              </p>
+            </div>
+            <button type="button" class="kal-close-btn" aria-label="Tutup" @click="closeProposalSheet">×</button>
+          </header>
+
+          <div class="kal-modal-body">
+            <div v-if="pendingProposalsList.length" class="kal-ds-list">
+              <article
+                v-for="ev in pendingProposalsList"
+                :key="`prop-${ev.id}`"
+                class="kal-ds-card is-proposed"
+              >
+                <div class="kal-ds-badges">
+                  <span class="kal-badge" :class="`tone-${ev.categoryTone || 'amber'}`">
+                    {{ CATEGORY_META[ev.category]?.short || ev.categoryLabel }}
+                  </span>
+                  <span class="kal-badge tone-amber">Usulan · Belum Resmi</span>
+                  <span class="kal-badge tone-slate">{{ ev.whenLabel }}</span>
+                </div>
+
+                <h3 class="kal-ds-card-title">{{ ev.title }}</h3>
+                <p class="kal-ds-meta">
+                  Diusulkan oleh <strong>{{ ev.createdByName || "Asatidz" }}</strong>
+                  <template v-if="ev.notes?.length"> · {{ ev.notes.length }} catatan diskusi</template>
+                </p>
+                <p v-if="ev.description" class="kal-ds-desc">{{ ev.description }}</p>
+
+                <div class="kal-ds-card-actions">
+                  <template v-if="isAdmin">
+                    <button
+                      type="button"
+                      class="kal-btn kal-btn-primary kal-btn-xs"
+                      :disabled="busyAction"
+                      @click="approveProposal(ev)"
+                    >
+                      ✓ Tetapkan Resmi
+                    </button>
+                    <button
+                      type="button"
+                      class="kal-btn kal-btn-danger-ghost kal-btn-xs"
+                      :disabled="busyAction"
+                      @click="rejectProposal(ev)"
+                    >
+                      Tolak
+                    </button>
+                  </template>
+                  <button
+                    type="button"
+                    class="kal-btn kal-btn-ghost kal-btn-xs"
+                    @click="openDetailFromProposalSheet(ev)"
+                  >
+                    Lihat &amp; Diskusi
+                  </button>
+                  <button
+                    v-if="canEditEvent(ev)"
+                    type="button"
+                    class="kal-btn kal-btn-ghost kal-btn-xs"
+                    @click="openEditFromProposalSheet(ev)"
+                  >
+                    Edit
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <p v-else class="kal-ds-empty">
+              Semua usulan agenda guru sudah selesai diproses.
+            </p>
+
+            <div v-if="pendingProposalsList.length" class="kal-prop-sheet-foot">
+              <button type="button" class="kal-btn kal-btn-ghost kal-btn-sm" @click="filterCalendarToProposals">
+                Saring di Daftar Kalender
+              </button>
+              <button type="button" class="kal-btn kal-btn-primary kal-btn-sm" @click="closeProposalSheet">
+                Selesai
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </Teleport>
 
     <!-- MODAL 1: Detail & Diskusi / Catatan Persiapan -->
     <Teleport to="body">
@@ -1557,6 +1681,7 @@ const editingId = ref(null);
 const savingForm = ref(false);
 const daySheetOpen = ref(false);
 const showQuickComposer = ref(false);
+const proposalSheetOpen = ref(false);
 
 const quickForm = reactive({
   title: "",
@@ -1909,20 +2034,55 @@ function selectYear(year) {
   emit("update:year", year);
 }
 
+const pendingProposalsList = computed(() =>
+  events.value.filter((ev) => ev && ev.status === "proposed"),
+);
+
+const activeFilterSummary = computed(() => {
+  const parts = [];
+  if (statusFilter.value === "proposed") parts.push("Usulan Guru");
+  if (semester.value === "1") parts.push("Smt 1");
+  else if (semester.value === "2") parts.push("Smt 2");
+  if (category.value !== "all") {
+    parts.push(CATEGORY_META[category.value]?.short || category.value);
+  }
+  if (!showNationalHolidays.value) parts.push("Tanpa Libur Nasional");
+  if (searchQuery.value.trim()) parts.push(`"${searchQuery.value.trim()}"`);
+  return parts.join(" · ");
+});
+
+function openProposalSheet() {
+  proposalSheetOpen.value = true;
+}
+
+function closeProposalSheet() {
+  proposalSheetOpen.value = false;
+}
+
+function openDetailFromProposalSheet(ev) {
+  proposalSheetOpen.value = false;
+  openDetail(ev);
+}
+
+function openEditFromProposalSheet(ev) {
+  proposalSheetOpen.value = false;
+  openEditFromDetail(ev);
+}
+
+function filterCalendarToProposals() {
+  statusFilter.value = "proposed";
+  category.value = "all";
+  semester.value = "all";
+  viewMode.value = "list";
+  proposalSheetOpen.value = false;
+}
+
 function resetFilters() {
   semester.value = "all";
   category.value = "all";
   statusFilter.value = "all";
   showNationalHolidays.value = true;
   searchQuery.value = "";
-}
-
-function toggleProposalFilter() {
-  statusFilter.value = statusFilter.value === "proposed" ? "all" : "proposed";
-  if (statusFilter.value === "proposed") {
-    category.value = "all";
-    semester.value = "all";
-  }
 }
 
 function printCalendar() {
@@ -2445,36 +2605,100 @@ onMounted(() => {
   background: #fff1f2;
 }
 
-/* Proposal Alert */
+/* Proposal Alert (1-tap full bar opens Proposal Review Sheet immediately) */
 .kal-proposal-bar {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.8rem 1rem;
-  border-radius: 0.9rem;
+  gap: 0.65rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 0.85rem;
   background: #fffbeb;
   border: 1px solid #f5d08a;
   color: #78350f;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.kal-proposal-bar:hover {
+  background: #fef3c7;
+  border-color: #d97706;
 }
 
 .kal-proposal-bar-text {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
+  min-width: 0;
+  line-height: 1.35;
 }
 
-.kal-proposal-bar-btn {
+.kal-proposal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+  flex-shrink: 0;
+}
+
+.kal-proposal-bar-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
   border: 1px solid #d97706;
   background: #fff;
   color: #92400e;
-  font-weight: 700;
-  font-size: 0.8rem;
-  padding: 0.36rem 0.78rem;
-  border-radius: 0.6rem;
+  font-weight: 800;
+  font-size: 0.76rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.kal-head-cta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.kal-prop-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid #e6f0ea;
+}
+
+.kal-active-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.7rem;
+  border-radius: 0.65rem;
+  background: #eff7f3;
+  border: 1px solid #cde2d7;
+  font-size: 0.76rem;
+  color: #164433;
+}
+
+.kal-active-reset {
+  border: 1px solid #9bc5b1;
+  background: #fff;
+  color: #064e3b;
+  font-size: 0.73rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 /* Legend */
@@ -2533,7 +2757,7 @@ onMounted(() => {
 
 .kal-classes-note {
   font-size: 0.76rem;
-  color: #527366;
+  color: #446357;
   font-weight: 500;
 }
 
@@ -3266,9 +3490,9 @@ onMounted(() => {
 }
 
 .kal-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 0.6rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.65rem;
   border: 1px solid #cde0d6;
   background: #fff;
   color: #0b3928;
@@ -3784,14 +4008,14 @@ onMounted(() => {
 }
 
 .kal-close-btn {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border-radius: 0.65rem;
+  border-radius: 0.7rem;
   border: 1px solid #d5e4dc;
   background: #fff;
   color: #21493b;
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -4041,19 +4265,46 @@ onMounted(() => {
   display: none;
 }
 
+/* Accessible Focus Rings & Reduced Motion */
+.kal-btn:focus-visible,
+.kal-year-btn:focus-visible,
+.kal-seg-btn:focus-visible,
+.kal-pill-btn:focus-visible,
+.kal-icon-btn:focus-visible,
+.kal-close-btn:focus-visible,
+.kal-today-btn:focus-visible,
+.kal-proposal-bar:focus-visible,
+.kal-classes-toggle:focus-visible,
+.kal-active-reset:focus-visible,
+.kal-day-cell:focus-visible,
+.kal-agenda-item:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kal-btn,
+  .kal-day-cell,
+  .kal-agenda-item,
+  .kal-chevron,
+  .kal-proposal-bar {
+    transition: none !important;
+  }
+}
+
 @media (max-width: 639px) {
   .kal-hide-xs {
     display: none;
   }
 
   .kal-screen-ui {
-    gap: 0.85rem;
+    gap: 0.65rem;
   }
 
   .kal-head {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.75rem;
+    gap: 0.55rem;
   }
 
   .kal-head-main {
@@ -4061,16 +4312,52 @@ onMounted(() => {
     width: 100%;
   }
 
+  .kal-title {
+    font-size: 1.18rem;
+    line-height: 1.25;
+  }
+
+  .kal-subtitle {
+    display: none;
+  }
+
   .kal-head-actions {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.45rem;
   }
 
-  .kal-head-actions .kal-btn {
+  .kal-head-cta-row {
+    display: flex;
+    width: 100%;
+    gap: 0.4rem;
+  }
+
+  .kal-head-primary {
     flex: 1 1 auto;
-    min-height: 38px;
-    padding: 0.42rem 0.72rem;
-    font-size: 0.8rem;
+    min-height: 40px;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.84rem;
+  }
+
+  .kal-btn-icon-xs {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .kal-btn-icon-xs:only-child {
+    flex: 1 1 auto;
+    width: auto;
+    padding: 0.45rem 0.85rem;
+  }
+
+  .kal-btn-icon-xs:only-child .kal-hide-xs {
+    display: inline;
   }
 
   .kal-year-switch {
@@ -4081,11 +4368,17 @@ onMounted(() => {
 
   .kal-year-btn {
     text-align: center;
+    padding: 0.36rem 0.4rem;
+  }
+
+  .kal-proposal-bar {
+    padding: 0.6rem 0.78rem;
+    font-size: 0.8rem;
   }
 
   .kal-legend {
-    padding: 0.7rem 0.85rem;
-    font-size: 0.8rem;
+    padding: 0.68rem 0.8rem;
+    font-size: 0.78rem;
   }
 
   .kal-classes-toggle {
