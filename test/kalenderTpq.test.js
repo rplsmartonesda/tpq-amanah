@@ -409,4 +409,15 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.ok(boardSrc.includes("submitQuickForm") && boardSrc.includes("dayHasProposed"));
   assert.ok(boardSrc.includes("proposalSheetOpen") && boardSrc.includes("kal-active-filter-bar"));
   assert.ok(boardSrc.includes("prefers-reduced-motion") && boardSrc.includes(":focus-visible"));
+  assert.ok(boardSrc.includes("handleProposalQueryTrigger") && boardSrc.includes("refreshGlobalProposals"));
+
+  // Dashboard proposal banner (dismissible per proposal ID) + sidebar badge + mini widget visibility for Guru
+  const dashHomeSrc = readSrc("views/dashboard/DashboardHome.vue");
+  const dashLayoutSrc = readSrc("views/dashboard/DashboardLayout.vue");
+  const miniSrc = readSrc("components/kalender/KalenderMiniWidget.vue");
+  const propStoreSrc = readSrc("composables/useKalenderProposals.js");
+  assert.ok(dashHomeSrc.includes("visibleKalenderProposals") && dashHomeSrc.includes("dismissKalenderBanner"));
+  assert.ok(dashLayoutSrc.includes("badge: 'kalender'") && dashLayoutSrc.includes("kalenderProposalsCount"));
+  assert.ok(miniSrc.includes('v-if="pendingProposals > 0"') && miniSrc.includes("?usulan=1"));
+  assert.ok(propStoreSrc.includes("filterVisibleProposalBanner"));
 });

@@ -5,6 +5,44 @@
       <p>Selamat datang, {{ user?.displayName }}!</p>
     </header>
 
+    <!-- Pending Kalender TPQ proposals banner (eye-catching trigger for BOTH Admin & Guru;
+         dismissible per proposal ID so new proposals reappear automatically, and auto-clears once executed by Admin) -->
+    <div v-if="visibleKalenderProposals.length" class="dash-kal-prop" role="status">
+      <router-link :to="kalenderProposalTarget" class="dash-kal-prop-link">
+        <span class="dash-kal-prop-badge" aria-hidden="true">{{ visibleKalenderProposals.length }}</span>
+        <span class="dash-kal-prop-text">
+          <strong class="dash-kal-prop-title">
+            <template v-if="visibleKalenderProposals.length === 1">
+              Usulan Kalender TPQ: {{ visibleKalenderProposals[0].title }}
+            </template>
+            <template v-else>
+              {{ visibleKalenderProposals.length }} Usulan Agenda di Kalender TPQ
+            </template>
+          </strong>
+          <small class="dash-kal-prop-sub">
+            <template v-if="visibleKalenderProposals.length === 1">
+              {{ visibleKalenderProposals[0].whenLabel }} · oleh {{ visibleKalenderProposals[0].createdByName }} ·
+              {{ isAdmin ? 'Ketuk untuk tinjau & tetapkan' : 'Ketuk untuk lihat & ikut diskusi' }}
+            </template>
+            <template v-else>
+              Termasuk "{{ visibleKalenderProposals[0].title }}" ({{ visibleKalenderProposals[0].whenLabel }}) ·
+              {{ isAdmin ? 'Ketuk untuk tinjau semua' : 'Ketuk untuk lihat & ikut diskusi' }}
+            </template>
+          </small>
+        </span>
+        <span class="dash-kal-prop-cta" aria-hidden="true">Lihat ›</span>
+      </router-link>
+      <button
+        type="button"
+        class="dash-kal-prop-close"
+        aria-label="Tutup pemberitahuan usulan agenda"
+        title="Tutup sementara"
+        @click="dismissKalenderBanner"
+      >
+        <LineIcon name="x" :size="16" />
+      </button>
+    </div>
+
     <!-- New feature / Panduan reminder strip (admin & guru, dismissed per device) -->
     <div v-if="staffNewFeatures.length" class="dash-new-feat" role="status">
       <router-link
@@ -88,6 +126,12 @@
 
 <script setup>
 import { usePendaftaranCount } from '@/composables/usePendaftaranCount'
+import {
+  useKalenderProposals,
+  readDismissedProposalIds,
+  dismissProposalIds,
+  filterVisibleProposalBanner,
+} from '@/composables/useKalenderProposals'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/services/api'
@@ -128,6 +172,37 @@ refreshStaffNews()
 watch(staffRole, refreshStaffNews)
 onMounted(() => window.addEventListener('panduan-seen', refreshStaffNews))
 onBeforeUnmount(() => window.removeEventListener('panduan-seen', refreshStaffNews))
+
+// Pending Kalender TPQ proposals banner (shared store, smart per-proposal ID dismissal)
+const { items: kalenderProposals, refresh: refreshKalenderProposals } = useKalenderProposals()
+const proposalUid = computed(() => authStore.user?.uid || authStore.user?.id || '')
+const dismissedProposalIds = ref(readDismissedProposalIds(proposalUid.value))
+watch(proposalUid, (uid) => {
+  dismissedProposalIds.value = readDismissedProposalIds(uid)
+})
+const visibleKalenderProposals = computed(() =>
+  staffRole.value ? filterVisibleProposalBanner(kalenderProposals.value, dismissedProposalIds.value) : [],
+)
+const kalenderProposalTarget = computed(() => {
+  const first = visibleKalenderProposals.value[0]
+  return {
+    path: '/dashboard/kalender',
+    query: {
+      usulan: '1',
+      ...(first?.year ? { year: String(first.year) } : {}),
+    },
+  }
+})
+function dismissKalenderBanner() {
+  if (!proposalUid.value || !visibleKalenderProposals.value.length) return
+  dismissedProposalIds.value = dismissProposalIds(
+    proposalUid.value,
+    visibleKalenderProposals.value.map((p) => p.id),
+  )
+}
+onMounted(() => {
+  if (staffRole.value) refreshKalenderProposals()
+})
 const { count: newRegistrations, refresh: refreshRegistrations } = usePendaftaranCount()
 const seesRegistrations = computed(() => isAdmin.value || (authStore.user?.permissions?.features || []).includes('pendaftaran'))
 const regUid = authStore.user?.uid || authStore.user?.id || ''
@@ -757,6 +832,127 @@ button.action-card {
 .savings-action:hover .savings-icon {
   background: var(--lp-gold) !important;
   color: var(--lp-emerald-1) !important;
+}
+
+.dash-kal-prop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 14px;
+  border: 1.5px solid #f59e0b;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow: 0 6px 18px rgba(180, 83, 9, 0.12);
+}
+
+.dash-kal-prop-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  text-decoration: none;
+  color: #451a03;
+}
+
+.dash-kal-prop-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
+  flex-shrink: 0;
+}
+
+.dash-kal-prop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-kal-prop-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #451a03;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dash-kal-prop-sub {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #92400e;
+  line-height: 1.35;
+}
+
+.dash-kal-prop-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #d97706;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dash-kal-prop-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #92400e;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dash-kal-prop-close:hover {
+  background: rgba(180, 83, 9, 0.12);
+  color: #451a03;
+}
+
+.dash-kal-prop-link:focus-visible,
+.dash-kal-prop-close:focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+@media (max-width: 520px) {
+  .dash-kal-prop {
+    align-items: flex-start;
+    padding: 8px 6px 8px 10px;
+  }
+
+  .dash-kal-prop-cta {
+    display: none;
+  }
+
+  .dash-kal-prop-badge {
+    margin-top: 2px;
+  }
 }
 
 .dash-new-feat {

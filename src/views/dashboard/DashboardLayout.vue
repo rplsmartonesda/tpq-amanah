@@ -226,6 +226,7 @@ import { usePendaftaranCount } from "@/composables/usePendaftaranCount";
 import { useWaliBadge } from "@/composables/useWaliBadge";
 import { useWaliFeedbackBadge } from "@/composables/useWaliFeedbackBadge";
 import { useGalleryCommentBadge } from "@/composables/useGalleryCommentBadge";
+import { useKalenderProposals } from "@/composables/useKalenderProposals";
 import "@/styles/landing.css";
 import "@/styles/dashboard.css";
 import { useRouter, useRoute } from "vue-router";
@@ -325,7 +326,7 @@ const ADMIN_GROUPS = [
     key: 'agenda',
     title: 'Kegiatan & Ujian',
     items: [
-      { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar },
+      { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar, badge: 'kalender' },
       { to: '/dashboard/kegiatan', label: 'Kegiatan', icon: ICON.star },
       { to: '/dashboard/munaqosyah', label: 'Munaqosyah', icon: ICON.grad },
     ],
@@ -382,7 +383,7 @@ const menuGroups = computed(() => {
         { to: '/dashboard/absen-santri', label: 'Absen Santri', icon: ICON.absenSantri },
         { to: '/dashboard/izin-santri', label: 'Izin Santri', icon: ICON.absensi },
         { to: '/dashboard/rapor', label: 'Rapor', icon: ICON.doc },
-        { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar },
+        { to: '/dashboard/kalender', label: 'Kalender TPQ', icon: ICON.calendar, badge: 'kalender' },
       ],
     },
     {
@@ -545,8 +546,10 @@ const { count: feedbackWaiting, refresh: refreshFeedback } = useWaliFeedbackBadg
 // New comments on Dokumentasi since this account last opened the Komentar tab (admin, or a guru with Kelola Dokumentasi)
 const { count: newComments, refresh: refreshComments } = useGalleryCommentBadge();
 const seesComments = computed(() => isAdmin.value || hasPermission("gallery-manage"));
+// Pending guru proposals on Kalender TPQ (visible to both Admin & Guru for collaboration)
+const { count: kalenderProposalsCount, refresh: refreshKalenderProposals } = useKalenderProposals();
 // every badge of the menus, by the key a menu item names (sidebar, the phone's tabs and its Menu sheet)
-const BADGE_LABEL = { pendaftaran: "pendaftar baru", wali: "data wali perlu diproses", masukan: "masukan wali belum diproses", komentar: "komentar baru", panduan: "fitur baru di panduan" };
+const BADGE_LABEL = { pendaftaran: "pendaftar baru", wali: "data wali perlu diproses", masukan: "masukan wali belum diproses", komentar: "komentar baru", panduan: "fitur baru di panduan", kalender: "usulan agenda kalender" };
 // Panduan: releases this device has not opened yet (content/panduan.js), refreshed when the guide is opened
 const panduanNew = ref(0);
 const refreshPanduan = () => {
@@ -561,13 +564,17 @@ const badges = computed(() => ({
   masukan: isAdmin.value ? feedbackWaiting.value : 0,
   komentar: seesComments.value ? newComments.value : 0,
   panduan: panduanNew.value,
+  kalender: isAdmin.value || isGuru.value ? kalenderProposalsCount.value : 0,
 }));
 
 watch(
   () => route.path,
   () => {
     if (seesRegistrations.value) refreshRegistrations();
-    if (isAdmin.value || isGuru.value) refreshWali();
+    if (isAdmin.value || isGuru.value) {
+      refreshWali();
+      refreshKalenderProposals();
+    }
     if (isAdmin.value) refreshFeedback();
     if (seesComments.value) refreshComments();
     // a special access the admin added or removed shows in the menus without signing in again (at most once a minute)
@@ -618,7 +625,10 @@ onMounted(() => {
     if (authStore.isAuthenticated) loadTpqIdentity();
   }
   if (seesRegistrations.value) refreshRegistrations({ force: true });
-  if (isAdmin.value || isGuru.value) refreshWali({ force: true });
+  if (isAdmin.value || isGuru.value) {
+    refreshWali({ force: true });
+    refreshKalenderProposals({ force: true });
+  }
   if (isAdmin.value) refreshFeedback({ force: true });
   if (seesComments.value) refreshComments({ force: true });
   document.addEventListener("visibilitychange", onVisible);

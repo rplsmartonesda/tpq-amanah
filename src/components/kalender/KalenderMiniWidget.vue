@@ -5,14 +5,20 @@
       <router-link to="/dashboard/kalender" class="km-link">Kalender TPQ ›</router-link>
     </div>
 
-    <!-- Admin-only pending guru proposals badge -->
+    <!-- Pending guru proposals badge (visible to BOTH Admin & Guru — 1 tap opens Usulan sheet) -->
     <router-link
-      v-if="isAdmin && pendingProposals > 0"
-      to="/dashboard/kalender"
+      v-if="pendingProposals > 0"
+      to="/dashboard/kalender?usulan=1"
       class="km-proposal-pill"
     >
       <span class="km-proposal-count">{{ pendingProposals }}</span>
-      <span>usulan agenda guru menunggu penetapan</span>
+      <span>
+        {{
+          isAdmin
+            ? "usulan agenda guru menunggu penetapan"
+            : "usulan agenda guru — lihat & ikut diskusi"
+        }}
+      </span>
       <span class="km-go" aria-hidden="true">›</span>
     </router-link>
 

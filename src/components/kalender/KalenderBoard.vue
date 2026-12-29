@@ -1326,7 +1326,7 @@
                 </div>
 
                 <p v-if="!isAdmin" class="kal-quick-note">
-                  Usulan akan tampil bertanda <strong>belum resmi</strong> agar guru lain tahu, dan otomatis mengabari Admin lewat WhatsApp.
+                  Usulan akan tampil bertanda <strong>belum resmi</strong> agar guru lain tahu, dan otomatis mengabari semua asatidz &amp; admin lewat WhatsApp.
                 </p>
 
                 <div class="kal-field">
@@ -1439,7 +1439,7 @@
 
           <form class="kal-modal-body kal-form" @submit.prevent="submitForm">
             <p v-if="!isAdmin" class="kal-guru-hint">
-              Usulan Antum akan langsung mengirim kabar WhatsApp ke Admin/Koordinator TPQ untuk ditinjau dan ditetapkan.
+              Usulan Antum akan langsung mengirim kabar WhatsApp ke semua asatidz &amp; admin TPQ agar bisa ikut berdiskusi dan segera ditetapkan.
             </p>
 
             <div class="kal-field">
@@ -1586,11 +1586,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onActivated, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import api from "@/services/api";
 import { useAuthStore } from "@/stores/auth";
 import { useToast } from "@/composables/useToast";
 import { useDialog } from "@/composables/useDialog";
+import { useKalenderProposals } from "@/composables/useKalenderProposals";
 import PageSkeleton from "@/components/PageSkeleton.vue";
 import {
   CATEGORY_META,
@@ -1639,9 +1641,12 @@ const props = defineProps({
 const emit = defineEmits(["update:year"]);
 
 const logoUrl = new URL("@/assets/logo-sm.png", import.meta.url).href;
+const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
 const toast = useToast();
 const { ask } = useDialog();
+const { refresh: refreshGlobalProposals } = useKalenderProposals();
 
 const isAdmin = computed(() => authStore.isAdmin);
 const currentUserUid = computed(() => authStore.user?.uid || "");
@@ -1921,11 +1926,12 @@ async function submitQuickForm() {
     toast.success(
       isAdmin.value
         ? "Agenda resmi berhasil ditambahkan ke Kalender TPQ"
-        : "Usulan agenda terkirim! Admin TPQ telah dikabari via WhatsApp.",
+        : "Usulan agenda terkirim! Semua asatidz & admin TPQ telah dikabari via WhatsApp.",
     );
     resetQuickForm();
     showQuickComposer.value = false;
     await fetchCalendar();
+    refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal menyimpan agenda");
   } finally {
@@ -2275,12 +2281,13 @@ async function submitForm() {
       toast.success(
         isAdmin.value
           ? "Agenda berhasil ditambahkan ke Kalender TPQ"
-          : "Usulan agenda terkirim! Admin TPQ telah dikabari via WhatsApp.",
+          : "Usulan agenda terkirim! Semua asatidz & admin TPQ telah dikabari via WhatsApp.",
       );
     }
 
     closeFormModal();
     await fetchCalendar();
+    refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal menyimpan agenda");
   } finally {
@@ -2304,6 +2311,7 @@ async function approveProposal(ev) {
     await api.patch(`/kalender/events/${ev.id}`, { status: nextStatus });
     toast.success("Usulan agenda telah diproses & guru pengusul dikabari");
     await fetchCalendar();
+    refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal menetapkan agenda");
   } finally {
@@ -2333,6 +2341,7 @@ async function rejectProposal(ev) {
     });
     toast.info("Usulan agenda dibatalkan & guru pengusul dikabari");
     await fetchCalendar();
+    refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal membatalkan usulan");
   } finally {
@@ -2355,6 +2364,7 @@ async function confirmDeleteEvent(ev) {
     toast.success("Agenda berhasil dihapus");
     closeDetail();
     await fetchCalendar();
+    refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal menghapus agenda");
   } finally {
@@ -2455,11 +2465,52 @@ watch(activeYear, () => {
   fetchCalendar();
 });
 
+const pendingOpenProposalsFromQuery = ref(false);
+
+function handleProposalQueryTrigger() {
+  if (props.mode !== "staff") return;
+  const qYear = Number(route.query?.year);
+  if (qYear && KALENDER_YEARS.includes(qYear) && activeYear.value !== qYear) {
+    activeYear.value = qYear;
+    emit("update:year", qYear);
+  }
+  if (String(route.query?.usulan || "") === "1") {
+    pendingOpenProposalsFromQuery.value = true;
+    const nextQuery = { ...route.query };
+    delete nextQuery.usulan;
+    router.replace({ query: nextQuery }).catch(() => {});
+    if (!loading.value) {
+      pendingOpenProposalsFromQuery.value = false;
+      proposalSheetOpen.value = true;
+    }
+  }
+}
+
+watch(
+  () => [route.query?.usulan, route.query?.year],
+  () => handleProposalQueryTrigger(),
+);
+
+watch(loading, (isLoading) => {
+  if (!isLoading && pendingOpenProposalsFromQuery.value && props.mode === "staff") {
+    pendingOpenProposalsFromQuery.value = false;
+    proposalSheetOpen.value = true;
+  }
+});
+
 onMounted(() => {
   if (typeof window !== "undefined" && window.innerWidth < 640) {
     showClassPanel.value = false;
   }
+  handleProposalQueryTrigger();
   fetchCalendar();
+});
+
+onActivated(() => {
+  handleProposalQueryTrigger();
+  if (props.mode === "staff") {
+    fetchCalendar();
+  }
 });
 </script>
 
