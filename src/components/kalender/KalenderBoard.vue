@@ -890,7 +890,7 @@
                     </button>
                     <button
                       type="button"
-                      class="kal-btn kal-btn-danger-ghost kal-btn-xs"
+                      class="kal-btn kal-btn-danger-outline kal-btn-xs"
                       :disabled="busyAction"
                       @click="rejectProposal(ev)"
                     >
@@ -908,9 +908,19 @@
                     v-if="canEditEvent(ev)"
                     type="button"
                     class="kal-btn kal-btn-ghost kal-btn-xs"
+                    :disabled="busyAction"
                     @click="openEditFromProposalSheet(ev)"
                   >
                     Edit
+                  </button>
+                  <button
+                    v-if="canDeleteEvent(ev)"
+                    type="button"
+                    class="kal-btn kal-btn-danger-outline kal-btn-xs"
+                    :disabled="busyAction"
+                    @click="confirmDeleteEvent(ev)"
+                  >
+                    Hapus
                   </button>
                 </div>
               </article>
@@ -1259,7 +1269,7 @@
                     </button>
                     <button
                       type="button"
-                      class="kal-btn kal-btn-danger-ghost kal-btn-xs"
+                      class="kal-btn kal-btn-danger-outline kal-btn-xs"
                       :disabled="busyAction"
                       @click="rejectProposal(ev)"
                     >
@@ -1278,6 +1288,24 @@
                           : "Detail & Catatan"
                         : "Lihat Detail"
                     }}
+                  </button>
+                  <button
+                    v-if="mode === 'staff' && canEditEvent(ev)"
+                    type="button"
+                    class="kal-btn kal-btn-ghost kal-btn-xs"
+                    :disabled="busyAction"
+                    @click="openEditFromDaySheet(ev)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    v-if="mode === 'staff' && canDeleteEvent(ev)"
+                    type="button"
+                    class="kal-btn kal-btn-danger-outline kal-btn-xs"
+                    :disabled="busyAction"
+                    @click="confirmDeleteEvent(ev)"
+                  >
+                    Hapus
                   </button>
                 </div>
               </article>
@@ -1649,7 +1677,8 @@ const { ask } = useDialog();
 const { refresh: refreshGlobalProposals } = useKalenderProposals();
 
 const isAdmin = computed(() => authStore.isAdmin);
-const currentUserUid = computed(() => authStore.user?.uid || "");
+// Login via username/password returns `user.id`, while Firebase auth returns `user.uid`.
+const currentUserUid = computed(() => String(authStore.user?.uid || authStore.user?.id || ""));
 
 const activeYear = ref(props.year ?? props.initialYear);
 const loading = ref(true);
@@ -1883,6 +1912,12 @@ function openDetailFromDaySheet(ev) {
   daySheetOpen.value = false;
   showQuickComposer.value = false;
   openDetail(ev);
+}
+
+function openEditFromDaySheet(ev) {
+  daySheetOpen.value = false;
+  showQuickComposer.value = false;
+  openEditFromDetail(ev);
 }
 
 function expandQuickToFullForm() {
@@ -2186,13 +2221,21 @@ function closeDetail() {
 function canEditEvent(ev) {
   if (!ev || ev.isSystemLayer) return false;
   if (isAdmin.value) return true;
-  return ev.status === "proposed" && ev.createdByUid === currentUserUid.value;
+  return (
+    ev.status === "proposed" &&
+    Boolean(currentUserUid.value) &&
+    String(ev.createdByUid || "") === currentUserUid.value
+  );
 }
 
 function canDeleteEvent(ev) {
   if (!ev || ev.isSystemLayer) return false;
   if (isAdmin.value) return true;
-  return ev.status === "proposed" && ev.createdByUid === currentUserUid.value;
+  return (
+    ev.status === "proposed" &&
+    Boolean(currentUserUid.value) &&
+    String(ev.createdByUid || "") === currentUserUid.value
+  );
 }
 
 function onCategoryChange() {
@@ -2361,9 +2404,12 @@ async function confirmDeleteEvent(ev) {
   busyAction.value = true;
   try {
     await api.delete(`/kalender/events/${ev.id}`);
-    toast.success("Agenda berhasil dihapus");
+    toast.success(ev.status === "proposed" ? "Usulan agenda berhasil dihapus" : "Agenda berhasil dihapus");
     closeDetail();
     await fetchCalendar();
+    if (proposalSheetOpen.value && pendingProposalsList.value.length === 0) {
+      proposalSheetOpen.value = false;
+    }
     refreshGlobalProposals({ force: true });
   } catch (err) {
     toast.error(err?.response?.data?.error || "Gagal menghapus agenda");

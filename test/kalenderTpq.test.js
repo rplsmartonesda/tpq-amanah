@@ -410,6 +410,10 @@ test("Rolling week widget & Wali child attendance/izin integration", () => {
   assert.ok(boardSrc.includes("proposalSheetOpen") && boardSrc.includes("kal-active-filter-bar"));
   assert.ok(boardSrc.includes("prefers-reduced-motion") && boardSrc.includes(":focus-visible"));
   assert.ok(boardSrc.includes("handleProposalQueryTrigger") && boardSrc.includes("refreshGlobalProposals"));
+  assert.ok(
+    boardSrc.includes("authStore.user?.uid || authStore.user?.id"),
+    "currentUserUid supports username/password user.id so guru can edit/delete own proposals",
+  );
 
   // Dashboard proposal banner (dismissible per proposal ID) + sidebar badge + mini widget visibility for Guru
   const dashHomeSrc = readSrc("views/dashboard/DashboardHome.vue");
