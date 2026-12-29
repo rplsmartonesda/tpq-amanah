@@ -397,6 +397,18 @@
           </div>
         </div>
 
+        <!-- Target Iuran per Orang (Opsional) -->
+        <div class="form-group">
+          <label class="form-label">Target Iuran per Orang (Opsional)</label>
+          <MoneyInput
+            v-model="form.targetAmount"
+            input-class="form-input"
+            placeholder="Kosongkan jika tabungan bebas (cth: 100.000)"
+            aria-label="Target iuran per orang"
+          />
+          <small class="form-hint">Jika diisi, status Lunas / Kurang otomatis dihitung di tampilan HP &amp; PDF Rekap.</small>
+        </div>
+
         <!-- 3-Tier Visibility Selector -->
         <div class="form-group">
           <label class="form-label">Siapa yang Bisa Mengakses?</label>
@@ -569,8 +581,10 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
+import MoneyInput from '@/components/MoneyInput.vue'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
+import { normalizeTargetAmount } from '@/utils/savingsReport'
 import {
   VISIBILITY_OPTIONS,
   BOOK_TYPE_OPTIONS,
@@ -639,6 +653,7 @@ const form = ref({
   description: '',
   visibility: 'private',
   bookType: 'santri',
+  targetAmount: '',
 })
 
 const formatCurrency = (num) => Math.abs(Math.round(Number(num) || 0)).toLocaleString('id-ID')
@@ -731,7 +746,7 @@ const goToDetail = (id) => router.push(`/dashboard/savings/${id}`)
 
 const openCreateModal = () => {
   editingBook.value = null
-  form.value = { title: '', description: '', visibility: 'private', bookType: 'santri' }
+  form.value = { title: '', description: '', visibility: 'private', bookType: 'santri', targetAmount: '' }
   showFormModal.value = true
 }
 
@@ -742,6 +757,7 @@ const openEditModal = (book) => {
     description: book.description || '',
     visibility: getBookVisibility(book),
     bookType: getBookType(book),
+    targetAmount: normalizeTargetAmount(book?.targetAmount) || '',
   }
   showFormModal.value = true
 }
@@ -764,6 +780,7 @@ const saveBook = async () => {
       visibility: form.value.visibility,
       isPublished: form.value.visibility === 'public',
       bookType: form.value.bookType,
+      targetAmount: normalizeTargetAmount(form.value.targetAmount),
     }
     if (editingBook.value) {
       await api.put(`/savings/books/${editingBook.value.id}`, payload)

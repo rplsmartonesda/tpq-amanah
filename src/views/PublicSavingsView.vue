@@ -708,12 +708,28 @@
                   {{ getInitials(santri.santriName) }}
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h4 class="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm leading-tight truncate">
-                    {{ santri.santriName }}
-                  </h4>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <h4 class="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm leading-tight truncate">
+                      {{ santri.santriName }}
+                    </h4>
+                    <span
+                      v-if="santri.status?.hasTarget"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0"
+                      :class="santri.status.isPaid ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'"
+                    >
+                      {{ santri.status.isPaid ? 'Lunas' : `Kurang Rp ${formatCurrency(santri.status.remaining)}` }}
+                    </span>
+                  </div>
                   <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
                     {{ santri.transactionCount }}x setoran tercatat
                   </p>
+                  <div v-if="santri.status?.hasTarget" class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#0c1411] mt-2 overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all"
+                      :class="santri.status.isPaid ? 'bg-emerald-600' : 'bg-amber-500'"
+                      :style="{ width: `${santri.status.percent}%` }"
+                    ></div>
+                  </div>
                 </div>
               </div>
 
@@ -889,7 +905,33 @@
           <button @click="showPrintModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 text-lg">✕</button>
         </div>
 
+        <!-- Report Type Selector -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Jenis Laporan</label>
+          <div class="space-y-1.5">
+            <button
+              v-for="opt in REPORT_TYPE_OPTIONS"
+              :key="opt.value"
+              type="button"
+              @click="printReportType = opt.value; if (opt.value === 'members' && printMode === 'month') printMode = 'all'"
+              class="w-full text-left p-2.5 rounded-xl border transition-all"
+              :class="printReportType === opt.value ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200' : 'bg-slate-50 dark:bg-[#0c1411] border-slate-200 dark:border-emerald-900/40 text-slate-700 dark:text-slate-300'"
+            >
+              <div class="text-xs font-bold">{{ isGeneralBook ? opt.generalLabel : opt.santriLabel }}</div>
+              <div class="text-[11px] opacity-80">{{ opt.desc }}</div>
+            </button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            @click="printMode = 'all'"
+            class="p-2.5 rounded-xl border text-xs font-bold text-center transition-all"
+            :class="printMode === 'all' ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300' : 'bg-slate-50 dark:bg-[#0c1411] border-slate-200 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1a3028]'"
+          >
+            Semua
+          </button>
           <button
             type="button"
             @click="printMode = 'month'"
@@ -905,14 +947,6 @@
             :class="printMode === 'range' ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300' : 'bg-slate-50 dark:bg-[#0c1411] border-slate-200 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1a3028]'"
           >
             Rentang
-          </button>
-          <button
-            type="button"
-            @click="printMode = 'all'"
-            class="p-2.5 rounded-xl border text-xs font-bold text-center transition-all"
-            :class="printMode === 'all' ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300' : 'bg-slate-50 dark:bg-[#0c1411] border-slate-200 dark:border-emerald-900/40 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1a3028]'"
-          >
-            Semua
           </button>
         </div>
 
@@ -976,7 +1010,14 @@ import api, { clearApiCache } from '@/services/api';
 import logoUrl from '@/assets/logo-sm.png';
 import { loadPdfLibs } from '@/utils/pdf';
 import { prefetchWhenIdle } from '@/utils/prefetch';
-import { getBookTypeCopy, buildPublicHelpWaUrl } from '@/utils/savingsMeta';
+import { getBookType, getBookTypeCopy, buildPublicHelpWaUrl } from '@/utils/savingsMeta';
+import {
+  REPORT_TYPE_OPTIONS,
+  normalizeTargetAmount,
+  buildPeriodMemberSummary,
+  sortAndFilterMembers,
+  renderMemberSummaryPdfSection,
+} from '@/utils/savingsReport';
 
 const route = useRoute();
 const authStore = useAuthStore();
@@ -985,6 +1026,8 @@ const isStaffUser = computed(() =>
   Boolean(authStore.isAuthenticated && (authStore.isAdmin || authStore.user?.role === 'guru')),
 );
 const bookTypeCopy = computed(() => getBookTypeCopy(book.value));
+const isGeneralBook = computed(() => getBookType(book.value) === 'general');
+const bookTargetAmount = computed(() => normalizeTargetAmount(book.value?.targetAmount));
 const helpWaUrl = computed(() => buildPublicHelpWaUrl(book.value?.title || ''));
 
 // State
@@ -1014,7 +1057,8 @@ const toastMessage = ref('');
 const generatingPdf = ref(false);
 
 // Print Options
-const printMode = ref('month');
+const printReportType = ref('members');
+const printMode = ref('all');
 const printMonth = ref(new Date().toISOString().slice(0, 7));
 const printStartDate = ref('');
 const printEndDate = ref('');
@@ -1187,24 +1231,13 @@ const paginatedTransactions = computed(() => {
 });
 
 // Member Filtering & Sorting
-const filteredSummary = computed(() => {
-  let list = [...summary.value];
-
-  if (memberSearchQuery.value.trim()) {
-    const q = memberSearchQuery.value.toLowerCase().trim();
-    list = list.filter((item) => (item.santriName || '').toLowerCase().includes(q));
-  }
-
-  if (memberSortOrder.value === 'name_asc') {
-    list.sort((a, b) => (a.santriName || '').localeCompare(b.santriName || ''));
-  } else if (memberSortOrder.value === 'balance_desc') {
-    list.sort((a, b) => (b.balance || 0) - (a.balance || 0));
-  } else if (memberSortOrder.value === 'count_desc') {
-    list.sort((a, b) => (b.transactionCount || 0) - (a.transactionCount || 0));
-  }
-
-  return list;
-});
+const filteredSummary = computed(() =>
+  sortAndFilterMembers(summary.value, {
+    query: memberSearchQuery.value,
+    sortBy: memberSortOrder.value,
+    targetAmount: bookTargetAmount.value,
+  }),
+);
 
 // Modal Actions
 const openShareModal = () => {
@@ -1252,6 +1285,8 @@ const showToast = (msg) => {
 
 // PDF Generation
 const openPrintModal = () => {
+  printReportType.value = isGeneralBook.value ? 'ledger' : 'members';
+  printMode.value = printReportType.value === 'ledger' ? 'month' : 'all';
   showPrintModal.value = true;
 };
 
@@ -1265,34 +1300,45 @@ const generatePdf = async () => {
     const pageWidth = doc.internal.pageSize.getWidth();
     const marginX = 14;
 
+    let rangeStart = null;
+    let rangeEnd = null;
     let txList = [...transactions.value];
     let rangeLabel = 'Semua Waktu';
 
     if (printMode.value === 'month' && printMonth.value) {
       const [year, month] = printMonth.value.split('-').map(Number);
-      const monthDate = new Date(year, month - 1, 1);
-      rangeLabel = monthDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      rangeStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
+      rangeEnd = new Date(year, month, 0, 23, 59, 59, 999);
+      rangeLabel = rangeStart.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
       txList = txList.filter((tx) => {
         const d = new Date(tx.date || tx.createdAt);
-        return d.getFullYear() === year && d.getMonth() === month - 1;
+        return d >= rangeStart && d <= rangeEnd;
       });
     } else if (printMode.value === 'range' && printStartDate.value && printEndDate.value) {
-      const start = new Date(printStartDate.value);
-      const end = new Date(printEndDate.value);
-      end.setHours(23, 59, 59, 999);
-      rangeLabel = `${formatDate(start)} - ${formatDate(end)}`;
+      rangeStart = new Date(`${printStartDate.value}T00:00:00`);
+      rangeEnd = new Date(`${printEndDate.value}T23:59:59.999`);
+      rangeLabel = `${formatDate(rangeStart)} - ${formatDate(rangeEnd)}`;
       txList = txList.filter((tx) => {
         const d = new Date(tx.date || tx.createdAt);
-        return d >= start && d <= end;
+        return d >= rangeStart && d <= rangeEnd;
       });
     }
 
     txList.sort((a, b) => new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt));
 
-    doc.setFontSize(16);
+    const reportType = printReportType.value || 'members';
+    const memberLabelUpper = (bookTypeCopy.value.memberWord || 'SANTRI').toUpperCase();
+    const pdfTitle =
+      reportType === 'members'
+        ? `REKAP SETORAN PER ${memberLabelUpper} (PUBLIK)`
+        : reportType === 'complete'
+          ? 'LAPORAN LENGKAP TABUNGAN & KAS (PUBLIK)'
+          : 'LAPORAN TABUNGAN & KAS (PUBLIK)';
+
+    doc.setFontSize(15);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(4, 51, 36);
-    doc.text('LAPORAN TABUNGAN & KAS (PUBLIK)', pageWidth / 2, 16, { align: 'center' });
+    doc.text(pdfTitle, pageWidth / 2, 16, { align: 'center' });
 
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
@@ -1306,13 +1352,29 @@ const generatePdf = async () => {
     doc.setLineWidth(0.5);
     doc.line(marginX, 33, pageWidth - marginX, 33);
 
+    const memberReport = buildPeriodMemberSummary(transactions.value, {
+      start: rangeStart,
+      end: rangeEnd,
+      targetAmount: bookTargetAmount.value,
+    });
+
+    const metaRows = [
+      ['Judul Buku', book.value.title || '-', 'Periode', rangeLabel],
+      ['Pengelola', book.value.createdByName || 'Pengurus TPQ', 'Status Buku', book.value.status === 'active' ? 'Aktif' : 'Ditutup'],
+      ['Saldo Saat Ini', formatLedgerCurrency(book.value.totalBalance), 'Total Transaksi', `${txList.length} data`],
+    ];
+    if (bookTargetAmount.value) {
+      metaRows.push([
+        'Target / Orang',
+        `Rp ${formatCurrency(bookTargetAmount.value)}`,
+        'Capaian Lunas',
+        `${memberReport.paidCount}/${memberReport.totalMembers} ${bookTypeCopy.value.memberWord.toLowerCase()}`,
+      ]);
+    }
+
     autoTable(doc, {
       startY: 37,
-      body: [
-        ['Judul Buku', book.value.title || '-', 'Periode', rangeLabel],
-        ['Pengelola', book.value.createdByName || 'Pengurus TPQ', 'Status Buku', book.value.status === 'active' ? 'Aktif' : 'Ditutup'],
-        ['Saldo Saat Ini', formatLedgerCurrency(book.value.totalBalance), 'Total Transaksi', `${txList.length} data`],
-      ],
+      body: metaRows,
       theme: 'grid',
       styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [30, 41, 59] },
       columnStyles: {
@@ -1323,49 +1385,83 @@ const generatePdf = async () => {
       },
     });
 
-    const tableBody = txList.map((tx, idx) => {
-      const isInc = isIncome(tx);
-      return [
-        idx + 1,
-        formatDate(tx.date || tx.createdAt),
-        isInc ? 'Pemasukan' : 'Pengeluaran',
-        tx.santriName || tx.description || '-',
-        tx.notes || '-',
-        (isInc ? '+Rp ' : '-Rp ') + formatCurrency(tx.amount),
-      ];
-    });
+    let nextY = (doc.lastAutoTable?.finalY || 64) + 7;
 
-    if (tableBody.length === 0) {
-      tableBody.push([
-        {
-          content: 'Tidak ada transaksi pada periode yang dipilih.',
-          colSpan: 6,
-          styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139] },
-        },
-      ]);
+    if (reportType === 'members' || reportType === 'complete') {
+      const periodIncome = txList.reduce((s, t) => (isIncome(t) ? s + Math.abs(Number(t.amount) || 0) : s), 0);
+      const periodExpense = txList.reduce((s, t) => (!isIncome(t) ? s + Math.abs(Number(t.amount) || 0) : s), 0);
+      nextY = renderMemberSummaryPdfSection({
+        doc,
+        autoTable,
+        startY: nextY,
+        memberReport,
+        bookTypeCopy: bookTypeCopy.value,
+        sectionTitle: reportType === 'complete' ? `A. Rekap Setoran Per ${bookTypeCopy.value.memberWord}` : '',
+        bookTotals:
+          reportType === 'members'
+            ? { income: periodIncome, expense: periodExpense, balance: book.value.totalBalance }
+            : null,
+      });
+      nextY += 8;
     }
 
-    autoTable(doc, {
-      startY: doc.lastAutoTable.finalY + 6,
-      head: [['No', 'Tanggal', 'Jenis', bookTypeCopy.value.tableMemberHeader, 'Catatan', 'Nominal']],
-      body: tableBody,
-      theme: 'striped',
-      headStyles: {
-        fillColor: [4, 51, 36],
-        textColor: 255,
-        fontSize: 8.5,
-        fontStyle: 'bold',
-      },
-      styles: { fontSize: 8, cellPadding: 2.2 },
-      columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 24 },
-        2: { cellWidth: 24 },
-        3: { cellWidth: 50 },
-        4: { cellWidth: 42 },
-        5: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
-      },
-    });
+    if (reportType === 'ledger' || reportType === 'complete') {
+      if (reportType === 'complete') {
+        if (nextY + 34 > doc.internal.pageSize.getHeight() - 16) {
+          doc.addPage();
+          nextY = 18;
+        }
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(4, 51, 36);
+        doc.text('B. Rincian Transaksi Kronologis', marginX, nextY);
+        nextY += 4;
+      }
+
+      const tableBody = txList.map((tx, idx) => {
+        const isInc = isIncome(tx);
+        return [
+          idx + 1,
+          formatDate(tx.date || tx.createdAt),
+          isInc ? 'Pemasukan' : 'Pengeluaran',
+          tx.santriName || tx.description || '-',
+          tx.notes || '-',
+          (isInc ? '+Rp ' : '-Rp ') + formatCurrency(tx.amount),
+        ];
+      });
+
+      if (tableBody.length === 0) {
+        tableBody.push([
+          {
+            content: 'Tidak ada transaksi pada periode yang dipilih.',
+            colSpan: 6,
+            styles: { halign: 'center', fontStyle: 'italic', textColor: [100, 116, 139] },
+          },
+        ]);
+      }
+
+      autoTable(doc, {
+        startY: nextY,
+        head: [['No', 'Tanggal', 'Jenis', bookTypeCopy.value.tableMemberHeader, 'Catatan', 'Nominal']],
+        body: tableBody,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [4, 51, 36],
+          textColor: 255,
+          fontSize: 8.5,
+          fontStyle: 'bold',
+        },
+        styles: { fontSize: 8, cellPadding: 2.2 },
+        columnStyles: {
+          0: { cellWidth: 10, halign: 'center' },
+          1: { cellWidth: 24 },
+          2: { cellWidth: 24 },
+          3: { cellWidth: 50 },
+          4: { cellWidth: 42 },
+          5: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
+        },
+      });
+    }
 
     const pageCount = doc.internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
@@ -1380,7 +1476,8 @@ const generatePdf = async () => {
       );
     }
 
-    const filename = `tabungan-${book.value.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`;
+    const prefix = reportType === 'members' ? 'rekap-tabungan' : reportType === 'complete' ? 'laporan-lengkap' : 'tabungan';
+    const filename = `${prefix}-${book.value.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`;
     doc.save(filename);
     showToast('Laporan PDF berhasil diunduh!');
     showPrintModal.value = false;

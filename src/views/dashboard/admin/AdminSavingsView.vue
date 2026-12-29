@@ -263,6 +263,17 @@
           </div>
         </div>
 
+        <!-- Target Iuran per Orang (Opsional) -->
+        <div class="form-group">
+          <label class="form-label">Target Iuran per Orang (Opsional)</label>
+          <MoneyInput
+            v-model="createForm.targetAmount"
+            input-class="form-input"
+            placeholder="Kosongkan jika tabungan bebas (cth: 100.000)"
+            aria-label="Target iuran per orang"
+          />
+        </div>
+
         <!-- Akses Buku Admin (Internal Guru / Publik - selalu terbuka untuk guru) -->
         <div class="form-group">
           <label class="form-label">Akses Buku</label>
@@ -313,7 +324,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
+import MoneyInput from '@/components/MoneyInput.vue'
 import { useToast } from '@/composables/useToast'
+import { normalizeTargetAmount } from '@/utils/savingsReport'
 import {
   BOOK_TYPE_OPTIONS,
   isAdminCreatedBook,
@@ -338,6 +351,7 @@ const createForm = ref({
   description: '',
   visibility: 'internal',
   bookType: 'general',
+  targetAmount: '',
 })
 const filterGuru = ref('')
 const filterVisibility = ref('')
@@ -377,7 +391,7 @@ const formatDate = (d) => {
 }
 
 const openCreateModal = () => {
-  createForm.value = { title: '', description: '', visibility: 'internal', bookType: 'general' }
+  createForm.value = { title: '', description: '', visibility: 'internal', bookType: 'general', targetAmount: '' }
   showCreateModal.value = true
 }
 
@@ -394,6 +408,7 @@ const createBook = async () => {
       visibility: createForm.value.visibility,
       isPublished: createForm.value.visibility === 'public',
       bookType: createForm.value.bookType,
+      targetAmount: normalizeTargetAmount(createForm.value.targetAmount),
     })
     const visLabel = getVisibilityMeta({ visibility: createForm.value.visibility, createdByRole: 'admin' }).label
     success(`Buku berhasil dibuat (${visLabel}) dan terbuka untuk seluruh guru`)

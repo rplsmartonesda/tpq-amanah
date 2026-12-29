@@ -67,6 +67,13 @@
               {{ visibilityMeta.label }}
             </span>
             <span class="type-badge-detail">{{ bookTypeCopy.shortLabel }}</span>
+            <span
+              v-if="bookTargetAmount"
+              class="target-badge-detail"
+              title="Target iuran per orang pada buku ini"
+            >
+              Target: Rp {{ formatCurrency(bookTargetAmount) }}
+            </span>
           </div>
           <p v-if="book.description">{{ book.description }}</p>
           <p class="book-meta">
@@ -753,6 +760,26 @@
                       : 'Jumlah pemasukan'
                   "
                 />
+                <div class="quick-amount-chips" role="group" aria-label="Pilih nominal cepat">
+                  <button
+                    v-for="preset in QUICK_AMOUNT_PRESETS"
+                    :key="preset"
+                    type="button"
+                    class="quick-amt-btn"
+                    :class="{ active: Number(newTx.amount) === preset }"
+                    @click="newTx.amount = preset"
+                  >
+                    {{ preset >= 1000 ? `${preset / 1000}rb` : preset }}
+                  </button>
+                  <button
+                    v-if="selectedSantriRemaining > 0"
+                    type="button"
+                    class="quick-amt-btn quick-amt-payoff"
+                    @click="newTx.amount = selectedSantriRemaining"
+                  >
+                    Lunasi ({{ formatRp(selectedSantriRemaining) }})
+                  </button>
+                </div>
               </div>
 
               <!-- Date -->
@@ -1102,8 +1129,27 @@
             <!-- Tab Panel 2: Ringkasan per Santri / Sumber -->
             <div v-else-if="activeDataTab === 'members'" class="tab-panel">
               <div class="members-controls-row">
-                <div class="members-summary-badge">
-                  Total {{ bookTypeCopy.memberWord }}: <strong>{{ summary.length }}</strong>
+                <div class="members-top-left">
+                  <div class="members-summary-badge">
+                    Total {{ bookTypeCopy.memberWord }}: <strong>{{ summary.length }}</strong>
+                    <template v-if="bookTargetAmount && summary.length">
+                      &middot; <span class="paid-count-text">{{ paidMembersCount }}/{{ summary.length }} Lunas</span>
+                    </template>
+                  </div>
+
+                  <button
+                    v-if="summary.length > 0"
+                    type="button"
+                    class="members-pdf-btn"
+                    @click="openPrintModal({ reportType: 'members', mode: 'all' })"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <polyline points="6 9 6 2 18 2 18 9" />
+                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                      <rect x="6" y="14" width="12" height="8" />
+                    </svg>
+                    <span>PDF Rekap</span>
+                  </button>
                 </div>
 
                 <div class="tx-search-wrap">
@@ -1137,6 +1183,49 @@
                 </div>
               </div>
 
+              <!-- Sort & Target Status Quick Filter Bar -->
+              <div v-if="summary.length > 0" class="member-sort-bar">
+                <div class="member-sort-chips" role="group" aria-label="Urutkan daftar">
+                  <button
+                    v-for="opt in MEMBER_SORT_OPTIONS"
+                    :key="opt.value"
+                    type="button"
+                    class="msort-chip"
+                    :class="{ active: memberSortBy === opt.value }"
+                    @click="memberSortBy = opt.value"
+                  >
+                    {{ opt.label }}
+                  </button>
+                </div>
+
+                <div v-if="bookTargetAmount" class="member-status-chips" role="group" aria-label="Filter status target">
+                  <button
+                    type="button"
+                    class="msort-chip"
+                    :class="{ active: memberStatusFilter === 'all' }"
+                    @click="memberStatusFilter = 'all'"
+                  >
+                    Semua
+                  </button>
+                  <button
+                    type="button"
+                    class="msort-chip is-warn"
+                    :class="{ active: memberStatusFilter === 'unpaid' }"
+                    @click="memberStatusFilter = 'unpaid'"
+                  >
+                    Belum Lunas ({{ summary.length - paidMembersCount }})
+                  </button>
+                  <button
+                    type="button"
+                    class="msort-chip is-ok"
+                    :class="{ active: memberStatusFilter === 'paid' }"
+                    @click="memberStatusFilter = 'paid'"
+                  >
+                    Lunas ({{ paidMembersCount }})
+                  </button>
+                </div>
+              </div>
+
               <div v-if="filteredSummary.length === 0" class="empty-text">
                 <div class="empty-icon-wrap">
                   <svg
@@ -1153,52 +1242,116 @@
                 </div>
                 <p>
                   {{
-                    searchMember
+                    searchMember || memberStatusFilter !== "all"
                       ? "Tidak ditemukan data yang cocok"
                       : bookTypeCopy.summaryEmptyText
                   }}
                 </p>
               </div>
 
-              <div v-else class="santri-table-wrap scrollable-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>{{ bookTypeCopy.memberWord }}</th>
-                      <th>Transaksi</th>
-                      <th>{{ bookTypeCopy.summaryTotalLabel }}</th>
-                      <th>{{ bookTypeCopy.summaryLastLabel }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="s in filteredSummary" :key="s.santriId">
-                      <td>
-                        <div class="member-name-cell">
-                          <div class="member-avatar">
-                            {{
-                              s.santriName
-                                ? s.santriName.charAt(0).toUpperCase()
-                                : "A"
-                            }}
-                          </div>
-                          <span class="santri-name">{{ s.santriName }}</span>
+              <template v-else>
+                <!-- MOBILE CARD LIST (< 768px): Zero horizontal scroll, full unclipped Rupiah -->
+                <div class="member-mobile-list">
+                  <button
+                    v-for="s in filteredSummary"
+                    :key="`mob-${s.santriId}`"
+                    type="button"
+                    class="member-mobile-card"
+                    @click="openMemberDetail(s)"
+                  >
+                    <div class="mmc-main">
+                      <div class="member-avatar">
+                        {{ s.santriName ? s.santriName.charAt(0).toUpperCase() : "A" }}
+                      </div>
+                      <div class="mmc-info">
+                        <div class="mmc-name-row">
+                          <span class="mmc-name">{{ s.santriName }}</span>
+                          <span
+                            v-if="s.status?.hasTarget"
+                            class="mmc-status-pill"
+                            :class="s.status.isPaid ? 'is-paid' : 'is-unpaid'"
+                          >
+                            {{ s.status.isPaid ? "Lunas" : `Kurang ${formatRp(s.status.remaining)}` }}
+                          </span>
                         </div>
-                      </td>
-                      <td>
-                        <span class="tx-count-pill"
-                          >{{ s.transactionCount }}x</span
-                        >
-                      </td>
-                      <td class="amount-cell">
-                        Rp {{ formatCurrency(s.balance) }}
-                      </td>
-                      <td class="muted">
-                        {{ formatDateTime(s.lastTransaction) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                        <span class="mmc-meta">
+                          <strong>{{ s.transactionCount }}x</strong> setor &middot; {{ formatDate(s.lastTransaction) }}
+                        </span>
+                      </div>
+                      <div class="mmc-right">
+                        <span class="mmc-amount tabular-num">Rp {{ formatCurrency(s.balance) }}</span>
+                        <span class="mmc-chevron" aria-hidden="true">›</span>
+                      </div>
+                    </div>
+                    <div v-if="s.status?.hasTarget" class="mmc-progress-track" aria-hidden="true">
+                      <span
+                        class="mmc-progress-fill"
+                        :class="{ 'is-paid': s.status.isPaid }"
+                        :style="{ width: `${s.status.percent}%` }"
+                      ></span>
+                    </div>
+                  </button>
+                </div>
+
+                <!-- DESKTOP TABLE (>= 768px): Clickable rows open Member Detail Sheet -->
+                <div class="santri-table-wrap scrollable-table-wrap member-desktop-table">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>{{ bookTypeCopy.memberWord }}</th>
+                        <th>Transaksi</th>
+                        <th>{{ bookTypeCopy.summaryTotalLabel }}</th>
+                        <th v-if="bookTargetAmount">Status Target</th>
+                        <th>{{ bookTypeCopy.summaryLastLabel }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="s in filteredSummary"
+                        :key="s.santriId"
+                        class="member-row-clickable"
+                        role="button"
+                        tabindex="0"
+                        @click="openMemberDetail(s)"
+                        @keydown.enter.prevent="openMemberDetail(s)"
+                        @keydown.space.prevent="openMemberDetail(s)"
+                      >
+                        <td>
+                          <div class="member-name-cell">
+                            <div class="member-avatar">
+                              {{
+                                s.santriName
+                                  ? s.santriName.charAt(0).toUpperCase()
+                                  : "A"
+                              }}
+                            </div>
+                            <span class="santri-name">{{ s.santriName }}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span class="tx-count-pill"
+                            >{{ s.transactionCount }}x</span
+                          >
+                        </td>
+                        <td class="amount-cell tabular-num">
+                          Rp {{ formatCurrency(s.balance) }}
+                        </td>
+                        <td v-if="bookTargetAmount">
+                          <span
+                            class="mmc-status-pill"
+                            :class="s.status.isPaid ? 'is-paid' : 'is-unpaid'"
+                          >
+                            {{ s.status.statusLabel }}
+                          </span>
+                        </td>
+                        <td class="muted">
+                          {{ formatDateTime(s.lastTransaction) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
             </div>
           </div>
         </main>
@@ -1353,6 +1506,29 @@
           </div>
         </div>
         <div class="form-group">
+          <div class="form-label-row">
+            <label class="mb-0 form-label">Target Iuran per Orang (Opsional)</label>
+            <button
+              v-if="bookEditForm.targetAmount"
+              type="button"
+              class="clear-target-link"
+              @click="bookEditForm.targetAmount = ''"
+            >
+              Kosongkan
+            </button>
+          </div>
+          <MoneyInput
+            v-model="bookEditForm.targetAmount"
+            input-class="form-input mt-2"
+            placeholder="Kosongkan jika tabungan bebas (cth: 100.000)"
+            aria-label="Target iuran per orang"
+          />
+          <p class="field-helper-hint">
+            Jika diisi, sistem otomatis menghitung status Lunas / Kurang di tampilan HP &amp; PDF Rekap.
+          </p>
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Akses Buku</label>
           <div class="detail-choice-list">
             <button
@@ -1462,7 +1638,97 @@
       </div>
     </div>
 
-    <!-- Print Period Modal -->
+    <!-- Member Detail Bottom Sheet (Tap any Santri/Member -> History, +Catat, Copy WA, Single PDF) -->
+    <div
+      data-draft="off"
+      v-if="selectedMember"
+      class="modal-overlay member-sheet-overlay"
+      @click.self="selectedMember = null"
+    >
+      <div class="modal glass-card member-detail-modal" role="dialog" aria-modal="true">
+        <div class="modal-header member-sheet-head">
+          <div class="member-sheet-identity">
+            <div class="member-avatar member-avatar-lg">
+              {{ selectedMember.santriName ? selectedMember.santriName.charAt(0).toUpperCase() : "A" }}
+            </div>
+            <div class="member-sheet-title-wrap">
+              <h3>{{ selectedMember.santriName }}</h3>
+              <p class="member-sheet-sub">
+                {{ selectedMember.transactionCount }}x setoran &middot; Terkumpul
+                <strong>Rp {{ formatCurrency(selectedMember.balance) }}</strong>
+              </p>
+            </div>
+          </div>
+          <button type="button" class="close-btn" aria-label="Tutup" @click="selectedMember = null">
+            &times;
+          </button>
+        </div>
+
+        <div v-if="selectedMemberStatus.hasTarget" class="member-target-box">
+          <div class="mtb-row">
+            <span>Target: <strong>{{ formatRp(selectedMemberStatus.target) }}</strong></span>
+            <span class="mmc-status-pill" :class="selectedMemberStatus.isPaid ? 'is-paid' : 'is-unpaid'">
+              {{ selectedMemberStatus.statusLabel }}
+            </span>
+          </div>
+          <div class="mmc-progress-track">
+            <span
+              class="mmc-progress-fill"
+              :class="{ 'is-paid': selectedMemberStatus.isPaid }"
+              :style="{ width: `${selectedMemberStatus.percent}%` }"
+            ></span>
+          </div>
+        </div>
+
+        <!-- Quick 1-Tap Actions -->
+        <div class="member-sheet-actions">
+          <button
+            v-if="canRecordBook && book?.status === 'active'"
+            type="button"
+            class="ms-action-btn is-primary"
+            @click="recordDepositForMember(selectedMember)"
+          >
+            + Catat Setoran
+          </button>
+          <button
+            type="button"
+            class="ms-action-btn"
+            @click="copyMemberWa(selectedMember)"
+          >
+            Salin WA
+          </button>
+          <button
+            type="button"
+            class="ms-action-btn"
+            :disabled="generatingPdf"
+            @click="downloadMemberPdf(selectedMember)"
+          >
+            {{ generatingPdf ? "Membuat..." : "Unduh PDF" }}
+          </button>
+        </div>
+
+        <div class="member-tx-section">
+          <p class="member-tx-heading">
+            Riwayat Setoran ({{ selectedMemberTransactions.length }})
+          </p>
+          <div v-if="selectedMemberTransactions.length === 0" class="member-tx-empty">
+            Belum ada rincian setoran tercatat.
+          </div>
+          <ul v-else class="member-tx-list">
+            <li v-for="tx in selectedMemberTransactions" :key="`mtx-${tx.id}`" class="member-tx-row">
+              <div class="member-tx-left">
+                <span class="member-tx-date">{{ formatDateTime(tx.date || tx.createdAt) }}</span>
+                <span v-if="tx.notes" class="member-tx-note">{{ tx.notes }}</span>
+                <span v-if="tx.recordedByName" class="member-tx-by">Dicatat oleh {{ tx.recordedByName }}</span>
+              </div>
+              <span class="member-tx-amt tabular-num">+Rp {{ formatCurrency(Math.abs(getTxAmount(tx))) }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Print Period & Report Type Modal -->
     <div data-draft="off"
       v-if="showPrintModal"
       class="modal-overlay"
@@ -1470,15 +1736,43 @@
     >
       <div class="modal glass-card print-modal">
         <div class="modal-header">
-          <h3>Cetak Pembukuan</h3>
+          <h3>Cetak Laporan PDF</h3>
           <button class="close-btn" @click="showPrintModal = false">
             &times;
           </button>
         </div>
 
         <div class="form-group">
+          <label class="form-label">Jenis Laporan PDF</label>
+          <div class="print-type-list">
+            <button
+              v-for="opt in REPORT_TYPE_OPTIONS"
+              :key="opt.value"
+              type="button"
+              class="print-type-card"
+              :class="{ active: printForm.reportType === opt.value }"
+              @click="selectPrintReportType(opt.value)"
+            >
+              <div class="ptc-top">
+                <strong>{{ isGeneralBook ? opt.generalLabel : opt.santriLabel }}</strong>
+                <span class="dcc-radio" :class="{ checked: printForm.reportType === opt.value }"></span>
+              </div>
+              <span>{{ opt.desc }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Periode Laporan</label>
           <div class="print-option-grid">
+            <button
+              type="button"
+              class="print-option"
+              :class="{ active: printForm.mode === 'all' }"
+              @click="printForm.mode = 'all'"
+            >
+              Semua
+            </button>
             <button
               type="button"
               class="print-option"
@@ -1494,14 +1788,6 @@
               @click="printForm.mode = 'range'"
             >
               Rentang
-            </button>
-            <button
-              type="button"
-              class="print-option"
-              :class="{ active: printForm.mode === 'all' }"
-              @click="printForm.mode = 'all'"
-            >
-              Semua
             </button>
           </div>
         </div>
@@ -1535,18 +1821,42 @@
             <span>Periode</span>
             <strong>{{ printRange.label }}</strong>
           </div>
-          <div>
-            <span>Saldo Awal</span>
-            <strong>{{ formatLedgerCurrency(printOpeningBalance) }}</strong>
-          </div>
-          <div>
-            <span>Transaksi</span>
-            <strong>{{ selectedPrintTransactions.length }} data</strong>
-          </div>
-          <div>
-            <span>Saldo Akhir</span>
-            <strong>{{ formatLedgerCurrency(printEndingBalance) }}</strong>
-          </div>
+          <template v-if="printForm.reportType === 'members'">
+            <div>
+              <span>Total {{ bookTypeCopy.memberWord }}</span>
+              <strong>
+                {{ printMemberReport.totalMembers }} orang
+                <template v-if="bookTargetAmount"> ({{ printMemberReport.paidCount }} lunas)</template>
+              </strong>
+            </div>
+            <div>
+              <span>Jumlah Setoran</span>
+              <strong>{{ printMemberReport.totalTxCount }}x setoran</strong>
+            </div>
+            <div>
+              <span>Total Terkumpul</span>
+              <strong>{{ formatLedgerCurrency(printMemberReport.totalDeposit) }}</strong>
+            </div>
+          </template>
+          <template v-else>
+            <div>
+              <span>Saldo Awal</span>
+              <strong>{{ formatLedgerCurrency(printOpeningBalance) }}</strong>
+            </div>
+            <div>
+              <span>Transaksi</span>
+              <strong>
+                {{ selectedPrintTransactions.length }} data
+                <template v-if="printForm.reportType === 'complete'">
+                  &middot; {{ printMemberReport.totalMembers }} {{ bookTypeCopy.memberWord.toLowerCase() }}
+                </template>
+              </strong>
+            </div>
+            <div>
+              <span>Saldo Akhir</span>
+              <strong>{{ formatLedgerCurrency(printEndingBalance) }}</strong>
+            </div>
+          </template>
         </div>
 
         <div class="modal-actions">
@@ -1696,6 +2006,19 @@ import {
   getVisibilityOptionsForBook,
   getBookTypeCopy,
 } from "@/utils/savingsMeta";
+import {
+  QUICK_AMOUNT_PRESETS,
+  REPORT_TYPE_OPTIONS,
+  normalizeTargetAmount,
+  formatRp,
+  computeMemberStatus,
+  buildPeriodMemberSummary,
+  sortAndFilterMembers,
+  getMemberTransactions,
+  buildMemberWaSummary,
+  renderMemberSummaryPdfSection,
+  buildSingleMemberSlipPdf,
+} from "@/utils/savingsReport";
 
 const route = useRoute();
 const router = useRouter();
@@ -1734,10 +2057,21 @@ const bookEditForm = ref({
   description: "",
   visibility: "private",
   bookType: "santri",
+  targetAmount: "",
 });
 const showPrintModal = ref(false);
 const printGeneratedAt = ref(new Date());
 const generatingPdf = ref(false);
+const selectedMember = ref(null);
+const memberSortBy = ref("name_asc");
+const memberStatusFilter = ref("all");
+
+const MEMBER_SORT_OPTIONS = [
+  { value: "name_asc", label: "A–Z" },
+  { value: "balance_desc", label: "Terbanyak" },
+  { value: "count_desc", label: "Tersering" },
+  { value: "recent_desc", label: "Terbaru" },
+];
 
 // Share Modal State
 const showShareModal = ref(false);
@@ -1797,6 +2131,7 @@ const bookVisibility = computed(() => getBookVisibility(book.value));
 const visibilityMeta = computed(() => getVisibilityMeta(book.value));
 const bookTypeCopy = computed(() => getBookTypeCopy(book.value));
 const isGeneralBook = computed(() => getBookType(book.value) === "general");
+const bookTargetAmount = computed(() => normalizeTargetAmount(book.value?.targetAmount));
 
 const canManageBook = computed(() => {
   if (!book.value) return false;
@@ -1865,13 +2200,113 @@ const setActiveDataTab = (tab) => {
   mobileView.value = tab;
 };
 
-const filteredSummary = computed(() => {
-  if (!searchMember.value.trim()) return summary.value;
-  const q = searchMember.value.toLowerCase();
-  return summary.value.filter((s) =>
-    (s.santriName || "").toLowerCase().includes(q),
-  );
+const paidMembersCount = computed(() => {
+  if (!bookTargetAmount.value) return 0;
+  return summary.value.filter((s) => computeMemberStatus(s.balance, bookTargetAmount.value).isPaid).length;
 });
+
+const filteredSummary = computed(() =>
+  sortAndFilterMembers(summary.value, {
+    query: searchMember.value,
+    sortBy: memberSortBy.value,
+    statusFilter: memberStatusFilter.value,
+    targetAmount: bookTargetAmount.value,
+  }),
+);
+
+const selectedMemberTransactions = computed(() =>
+  getMemberTransactions(transactions.value, selectedMember.value),
+);
+
+const selectedMemberStatus = computed(() =>
+  computeMemberStatus(selectedMember.value?.balance, bookTargetAmount.value),
+);
+
+const selectedSantriRemaining = computed(() => {
+  if (newTx.value.type !== "income" || !bookTargetAmount.value) return 0;
+  const sid = newTx.value.santriId;
+  const name = String(newTx.value.santriName || "").trim().toLowerCase();
+  if (!sid && !name) return 0;
+  const match = summary.value.find(
+    (s) => (sid && s.santriId === sid) || (name && String(s.santriName || "").trim().toLowerCase() === name),
+  );
+  const current = match ? match.balance : 0;
+  return Math.max(0, bookTargetAmount.value - current);
+});
+
+const openMemberDetail = (member) => {
+  selectedMember.value = member;
+};
+
+const recordDepositForMember = (member) => {
+  if (!member) return;
+  selectedMember.value = null;
+  newTx.value.type = "income";
+  newTx.value.santriId = member.santriId;
+  newTx.value.santriName = member.santriName;
+  selectedExistingSantri.value = member.santriId;
+  inputMode.value = isGeneralBook.value ? "search" : "select";
+  isFormCollapsed.value = false;
+  mobileView.value = "form";
+  if (typeof window !== "undefined") {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+};
+
+const copyMemberWa = async (member) => {
+  if (!member) return;
+  const text = buildMemberWaSummary({
+    bookTitle: book.value?.title || "Buku Tabungan",
+    member,
+    memberTransactions: getMemberTransactions(transactions.value, member),
+    targetAmount: bookTargetAmount.value,
+    memberWord: bookTypeCopy.value.memberWord,
+  });
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    success(`Rekap WA untuk ${member.santriName} disalin!`);
+  } catch {
+    showError("Gagal menyalin ringkasan WA");
+  }
+};
+
+const downloadMemberPdf = async (member) => {
+  if (!member || generatingPdf.value) return;
+  generatingPdf.value = true;
+  try {
+    const { jsPDF, autoTable } = await loadPdfLibs();
+    const printedBy = authStore.user?.displayName || authStore.user?.name || "-";
+    const doc = buildSingleMemberSlipPdf({
+      jsPDF,
+      autoTable,
+      book: book.value,
+      member,
+      memberTransactions: getMemberTransactions(transactions.value, member),
+      printedBy,
+      bookTypeCopy: bookTypeCopy.value,
+      generatedAt: new Date(),
+    });
+    const filename = `rekap-${sanitizeFilenamePart(member.santriName, "santri")}-${sanitizeFilenamePart(book.value?.title, "tabungan")}.pdf`;
+    doc.save(filename);
+    success(`Berhasil mengunduh ${filename}`);
+  } catch (e) {
+    console.error("Generate member slip PDF error:", e);
+    showError("Gagal membuat PDF rekap peserta");
+  } finally {
+    generatingPdf.value = false;
+  }
+};
 
 const newTx = ref({
   type: "income",
@@ -1894,7 +2329,8 @@ const getDateInputValue = (date = new Date()) => {
   return `${year}-${month}-${day}`;
 };
 const printForm = ref({
-  mode: "month",
+  reportType: "members",
+  mode: "all",
   month: getMonthInputValue(),
   startDate: getDateInputValue(new Date()),
   endDate: getDateInputValue(new Date()),
@@ -2164,6 +2600,15 @@ const printMonthSummaries = computed(() => {
 
   return Array.from(summaries.values());
 });
+const printMemberReport = computed(() => {
+  const range = printRange.value;
+  return buildPeriodMemberSummary(transactions.value, {
+    start: range.isValid ? range.start : null,
+    end: range.isValid ? range.end : null,
+    targetAmount: bookTargetAmount.value,
+  });
+});
+
 const canPrintLedger = computed(() =>
   Boolean(book.value && printRange.value.isValid),
 );
@@ -2487,6 +2932,7 @@ const openBookEdit = () => {
     description: book.value.description || "",
     visibility: getBookVisibility(book.value),
     bookType: getBookType(book.value),
+    targetAmount: bookTargetAmount.value || "",
   };
   showBookEditModal.value = true;
 };
@@ -2498,16 +2944,19 @@ const saveBookEdit = async () => {
   }
   saving.value = true;
   try {
+    const cleanTarget = normalizeTargetAmount(bookEditForm.value.targetAmount);
     const payload = {
       title: bookEditForm.value.title.trim(),
       description: bookEditForm.value.description.trim(),
       visibility: bookEditForm.value.visibility,
       isPublished: bookEditForm.value.visibility === "public",
       bookType: bookEditForm.value.bookType,
+      targetAmount: cleanTarget,
     };
     const { data } = await api.put(`/savings/books/${bookId}`, payload);
     const nextVis = data?.visibility || payload.visibility;
     const nextType = data?.bookType || payload.bookType;
+    const nextTarget = data?.targetAmount !== undefined ? normalizeTargetAmount(data.targetAmount) : cleanTarget;
     book.value = {
       ...book.value,
       title: payload.title,
@@ -2515,7 +2964,9 @@ const saveBookEdit = async () => {
       visibility: nextVis,
       isPublished: nextVis === "public",
       bookType: nextType,
+      targetAmount: nextTarget,
     };
+    if (!nextTarget) memberStatusFilter.value = "all";
     showBookEditModal.value = false;
     success("Pengaturan buku berhasil diperbarui");
   } catch (e) {
@@ -2572,13 +3023,28 @@ const deleteThisBook = async () => {
   }
 };
 
-const openPrintModal = () => {
+const openPrintModal = (preset = {}) => {
   if (!printForm.value.month) printForm.value.month = getMonthInputValue();
   if (!printForm.value.startDate)
     printForm.value.startDate = getDateInputValue();
   if (!printForm.value.endDate) printForm.value.endDate = getDateInputValue();
+
+  const defaultReportType =
+    preset?.reportType ||
+    (activeDataTab.value === "members" || !isGeneralBook.value ? "members" : "ledger");
+  printForm.value.reportType = defaultReportType;
+  printForm.value.mode =
+    preset?.mode || (defaultReportType === "ledger" ? "month" : "all");
+
   printGeneratedAt.value = new Date();
   showPrintModal.value = true;
+};
+
+const selectPrintReportType = (type) => {
+  printForm.value.reportType = type;
+  if (type === "members" && printForm.value.mode === "month") {
+    printForm.value.mode = "all";
+  }
 };
 
 const sanitizeFilenamePart = (value, fallback = "laporan") => {
@@ -2628,51 +3094,70 @@ const printLedger = async () => {
     const marginX = 14;
     const printedBy =
       authStore.user?.displayName || authStore.user?.name || "-";
+    const reportType = printForm.value.reportType || "members";
+    const memberLabelUpper = (bookTypeCopy.value.memberWord || "SANTRI").toUpperCase();
 
-    doc.setFontSize(18);
+    const mainTitle =
+      reportType === "members"
+        ? `REKAP SETORAN PER ${memberLabelUpper}`
+        : reportType === "complete"
+          ? `LAPORAN LENGKAP TABUNGAN & PEMBUKUAN`
+          : "LAPORAN PEMBUKUAN";
+
+    doc.setFontSize(17);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(17, 24, 39);
-    doc.text("LAPORAN PEMBUKUAN", pageWidth / 2, 18, { align: "center" });
+    doc.text(mainTitle, pageWidth / 2, 18, { align: "center" });
 
-    doc.setFontSize(13);
+    doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
-    doc.text("TPQ AMANAH", pageWidth / 2, 26, { align: "center" });
+    doc.text("TPQ AMANAH SAWOTRATAP", pageWidth / 2, 25, { align: "center" });
 
     doc.setFontSize(9);
     doc.setTextColor(75, 85, 99);
     doc.text(
       `Dicetak pada: ${formatDateTime(printGeneratedAt.value)}`,
       pageWidth / 2,
-      33,
+      32,
       { align: "center" },
     );
 
     doc.setDrawColor(15, 61, 28);
     doc.setLineWidth(0.5);
-    doc.line(marginX, 39, pageWidth - marginX, 39);
+    doc.line(marginX, 38, pageWidth - marginX, 38);
+
+    const metaBody = [
+      [
+        "Nama Buku",
+        book.value?.title || "-",
+        "Periode",
+        printRange.value.label,
+      ],
+      [
+        "Dibuat Oleh",
+        book.value?.createdByName || "-",
+        "Dicetak Oleh",
+        printedBy,
+      ],
+      [
+        "No. Dokumen",
+        printDocumentNumber.value,
+        "Status Buku",
+        book.value?.status === "closed" ? "Ditutup" : "Aktif",
+      ],
+    ];
+    if (bookTargetAmount.value) {
+      metaBody.push([
+        "Target / Orang",
+        formatRp(bookTargetAmount.value),
+        "Capaian Lunas",
+        `${printMemberReport.value.paidCount} dari ${printMemberReport.value.totalMembers} ${bookTypeCopy.value.memberWord.toLowerCase()}`,
+      ]);
+    }
 
     autoTable(doc, {
-      startY: 44,
-      body: [
-        [
-          "Nama Buku",
-          book.value?.title || "-",
-          "Periode",
-          printRange.value.label,
-        ],
-        [
-          "Dibuat Oleh",
-          book.value?.createdByName || "-",
-          "Dicetak Oleh",
-          printedBy,
-        ],
-        [
-          "No. Dokumen",
-          printDocumentNumber.value,
-          "Status Buku",
-          book.value?.status === "closed" ? "Ditutup" : "Aktif",
-        ],
-      ],
+      startY: 43,
+      body: metaBody,
       theme: "grid",
       styles: {
         fontSize: 9,
@@ -2689,140 +3174,130 @@ const printLedger = async () => {
       },
     });
 
-    const ledgerBody = [
-      [
-        "-",
-        "Saldo awal periode",
-        "-",
-        "-",
-        formatLedgerCurrency(printOpeningBalance.value),
-      ],
-    ];
+    let nextY = (doc.lastAutoTable?.finalY || 68) + 7;
 
-    if (printLedgerRows.value.length === 0) {
+    // 1. Rekap Per Santri / Peserta (for 'members' or 'complete')
+    if (reportType === "members" || reportType === "complete") {
+      nextY = renderMemberSummaryPdfSection({
+        doc,
+        autoTable,
+        startY: nextY,
+        memberReport: printMemberReport.value,
+        bookTypeCopy: bookTypeCopy.value,
+        sectionTitle:
+          reportType === "complete"
+            ? `A. Rekap Setoran Per ${bookTypeCopy.value.memberWord}`
+            : "",
+        bookTotals:
+          reportType === "members"
+            ? {
+                income: printTotalDebit.value,
+                expense: printTotalCredit.value,
+                balance: printEndingBalance.value,
+              }
+            : null,
+      });
+      nextY += 9;
+    }
+
+    // 2. Buku Kas Kronologis (for 'ledger' or 'complete')
+    if (reportType === "ledger" || reportType === "complete") {
+      if (reportType === "complete") {
+        nextY = ensurePdfSpace(doc, nextY, 44);
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(15, 61, 28);
+        doc.text("B. Buku Kas Kronologis (Debet / Kredit)", marginX, nextY);
+        nextY += 4;
+      }
+
+      const ledgerBody = [
+        [
+          "-",
+          "Saldo awal periode",
+          "-",
+          "-",
+          formatLedgerCurrency(printOpeningBalance.value),
+        ],
+      ];
+
+      if (printLedgerRows.value.length === 0) {
+        ledgerBody.push([
+          {
+            content: "Tidak ada transaksi pada periode ini.",
+            colSpan: 5,
+            styles: {
+              halign: "center",
+              fontStyle: "italic",
+              textColor: [107, 114, 128],
+              minCellHeight: 12,
+            },
+          },
+        ]);
+      } else {
+        printLedgerRows.value.forEach((row) => {
+          if (row.showMonth) {
+            ledgerBody.push([
+              {
+                content: row.monthLabel.toUpperCase(),
+                colSpan: 5,
+                styles: {
+                  fillColor: [243, 244, 246],
+                  textColor: [15, 61, 28],
+                  fontStyle: "bold",
+                  halign: "center",
+                  valign: "middle",
+                },
+              },
+            ]);
+          }
+
+          ledgerBody.push([
+            row.dateLabel,
+            `${row.description}${row.recordedByName ? `\nDicatat oleh ${row.recordedByName}` : ""}`,
+            row.debit ? formatLedgerCurrency(row.debit) : "-",
+            row.credit ? formatLedgerCurrency(row.credit) : "-",
+            formatLedgerCurrency(row.balance),
+          ]);
+        });
+      }
+
       ledgerBody.push([
         {
-          content: "Tidak ada transaksi pada periode ini.",
-          colSpan: 5,
+          content: "Total Periode",
+          colSpan: 2,
+          styles: { fontStyle: "bold", fillColor: [249, 250, 251] },
+        },
+        {
+          content: formatLedgerCurrency(printTotalDebit.value),
           styles: {
-            halign: "center",
-            fontStyle: "italic",
-            textColor: [107, 114, 128],
-            minCellHeight: 12,
+            fontStyle: "bold",
+            fillColor: [249, 250, 251],
+            halign: "right",
+          },
+        },
+        {
+          content: formatLedgerCurrency(printTotalCredit.value),
+          styles: {
+            fontStyle: "bold",
+            fillColor: [249, 250, 251],
+            halign: "right",
+          },
+        },
+        {
+          content: formatLedgerCurrency(printEndingBalance.value),
+          styles: {
+            fontStyle: "bold",
+            fillColor: [249, 250, 251],
+            halign: "right",
           },
         },
       ]);
-    } else {
-      printLedgerRows.value.forEach((row) => {
-        if (row.showMonth) {
-          ledgerBody.push([
-            {
-              content: row.monthLabel.toUpperCase(),
-              colSpan: 5,
-              styles: {
-                fillColor: [243, 244, 246],
-                textColor: [15, 61, 28],
-                fontStyle: "bold",
-                halign: "center",
-                valign: "middle",
-              },
-            },
-          ]);
-        }
-
-        ledgerBody.push([
-          row.dateLabel,
-          `${row.description}${row.recordedByName ? `\nDicatat oleh ${row.recordedByName}` : ""}`,
-          row.debit ? formatLedgerCurrency(row.debit) : "-",
-          row.credit ? formatLedgerCurrency(row.credit) : "-",
-          formatLedgerCurrency(row.balance),
-        ]);
-      });
-    }
-
-    ledgerBody.push([
-      {
-        content: "Total Periode",
-        colSpan: 2,
-        styles: { fontStyle: "bold", fillColor: [249, 250, 251] },
-      },
-      {
-        content: formatLedgerCurrency(printTotalDebit.value),
-        styles: {
-          fontStyle: "bold",
-          fillColor: [249, 250, 251],
-          halign: "right",
-        },
-      },
-      {
-        content: formatLedgerCurrency(printTotalCredit.value),
-        styles: {
-          fontStyle: "bold",
-          fillColor: [249, 250, 251],
-          halign: "right",
-        },
-      },
-      {
-        content: formatLedgerCurrency(printEndingBalance.value),
-        styles: {
-          fontStyle: "bold",
-          fillColor: [249, 250, 251],
-          halign: "right",
-        },
-      },
-    ]);
-
-    autoTable(doc, {
-      startY: (doc.lastAutoTable?.finalY || 68) + 6,
-      head: [["Tanggal", "Keterangan", "Debet", "Kredit", "Saldo"]],
-      body: ledgerBody,
-      theme: "grid",
-      headStyles: {
-        fillColor: [27, 94, 32],
-        textColor: 255,
-        fontStyle: "bold",
-      },
-      styles: {
-        fontSize: 8.5,
-        cellPadding: 2.2,
-        lineColor: [156, 163, 175],
-        lineWidth: 0.18,
-        valign: "middle",
-        textColor: [17, 24, 39],
-      },
-      columnStyles: {
-        0: { cellWidth: 21, halign: "center" },
-        1: { cellWidth: 65 },
-        2: { cellWidth: 32, halign: "right" },
-        3: { cellWidth: 32, halign: "right" },
-        4: { cellWidth: 32, halign: "right" },
-      },
-      alternateRowStyles: { fillColor: [252, 252, 252] },
-      didParseCell: (data) => {
-        if (data.section === "head") {
-          data.cell.styles.halign = data.column.index > 1 ? "right" : "center";
-        }
-      },
-    });
-
-    let nextY = (doc.lastAutoTable?.finalY || 120) + 9;
-
-    if (printMonthSummaries.value.length > 1) {
-      nextY = ensurePdfSpace(doc, nextY, 44);
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(17, 24, 39);
-      doc.text("Rekap Per Bulan", marginX, nextY);
 
       autoTable(doc, {
-        startY: nextY + 4,
-        head: [["Bulan", "Debet", "Kredit", "Saldo Akhir"]],
-        body: printMonthSummaries.value.map((month) => [
-          month.label,
-          formatLedgerCurrency(month.debit),
-          formatLedgerCurrency(month.credit),
-          formatLedgerCurrency(month.closingBalance),
-        ]),
+        startY: nextY,
+        head: [["Tanggal", "Keterangan", "Debet", "Kredit", "Saldo"]],
+        body: ledgerBody,
         theme: "grid",
         headStyles: {
           fillColor: [27, 94, 32],
@@ -2834,22 +3309,70 @@ const printLedger = async () => {
           cellPadding: 2.2,
           lineColor: [156, 163, 175],
           lineWidth: 0.18,
+          valign: "middle",
+          textColor: [17, 24, 39],
         },
         columnStyles: {
-          0: { cellWidth: 62, halign: "left" },
-          1: { cellWidth: 40, halign: "right" },
-          2: { cellWidth: 40, halign: "right" },
-          3: { cellWidth: 40, halign: "right" },
+          0: { cellWidth: 21, halign: "center" },
+          1: { cellWidth: 65 },
+          2: { cellWidth: 32, halign: "right" },
+          3: { cellWidth: 32, halign: "right" },
+          4: { cellWidth: 32, halign: "right" },
         },
+        alternateRowStyles: { fillColor: [252, 252, 252] },
         didParseCell: (data) => {
           if (data.section === "head") {
-            data.cell.styles.halign =
-              data.column.index === 0 ? "left" : "right";
+            data.cell.styles.halign = data.column.index > 1 ? "right" : "center";
           }
         },
       });
 
-      nextY = (doc.lastAutoTable?.finalY || nextY + 30) + 14;
+      nextY = (doc.lastAutoTable?.finalY || 120) + 9;
+
+      if (printMonthSummaries.value.length > 1) {
+        nextY = ensurePdfSpace(doc, nextY, 44);
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(17, 24, 39);
+        doc.text("Rekap Per Bulan", marginX, nextY);
+
+        autoTable(doc, {
+          startY: nextY + 4,
+          head: [["Bulan", "Debet", "Kredit", "Saldo Akhir"]],
+          body: printMonthSummaries.value.map((month) => [
+            month.label,
+            formatLedgerCurrency(month.debit),
+            formatLedgerCurrency(month.credit),
+            formatLedgerCurrency(month.closingBalance),
+          ]),
+          theme: "grid",
+          headStyles: {
+            fillColor: [27, 94, 32],
+            textColor: 255,
+            fontStyle: "bold",
+          },
+          styles: {
+            fontSize: 8.5,
+            cellPadding: 2.2,
+            lineColor: [156, 163, 175],
+            lineWidth: 0.18,
+          },
+          columnStyles: {
+            0: { cellWidth: 62, halign: "left" },
+            1: { cellWidth: 40, halign: "right" },
+            2: { cellWidth: 40, halign: "right" },
+            3: { cellWidth: 40, halign: "right" },
+          },
+          didParseCell: (data) => {
+            if (data.section === "head") {
+              data.cell.styles.halign =
+                data.column.index === 0 ? "left" : "right";
+            }
+          },
+        });
+
+        nextY = (doc.lastAutoTable?.finalY || nextY + 30) + 14;
+      }
     }
 
     // saya sengaja matikan , jangan di hidupkan dan jangan di hapus ya
@@ -2866,7 +3389,13 @@ const printLedger = async () => {
 
     addPdfPageNumbers(doc);
 
-    const filename = `pembukuan-${sanitizeFilenamePart(book.value?.title, "buku")}-${sanitizeFilenamePart(printRange.value.label, "periode")}.pdf`;
+    const filePrefix =
+      reportType === "members"
+        ? "rekap-santri"
+        : reportType === "complete"
+          ? "laporan-lengkap"
+          : "pembukuan";
+    const filename = `${filePrefix}-${sanitizeFilenamePart(book.value?.title, "buku")}-${sanitizeFilenamePart(printRange.value.label, "periode")}.pdf`;
     doc.save(filename);
     showPrintModal.value = false;
     success(`Berhasil mengunduh ${filename}`);
@@ -4898,5 +5427,554 @@ onBeforeUnmount(() => {
   inset: 3px;
   border-radius: 50%;
   background: var(--primary);
+}
+
+/* ── Target Badge, Quick Amount Chips, Sort Bar, Mobile Member Cards, Member Detail Sheet, PDF Report Types ── */
+.target-badge-detail {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f5d08a;
+  font-variant-numeric: tabular-nums;
+}
+
+.clear-target-link {
+  border: 0;
+  background: transparent;
+  color: #b45309;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.field-helper-hint {
+  margin: 5px 0 0;
+  font-size: 0.74rem;
+  color: var(--gray-500);
+  line-height: 1.4;
+}
+
+.quick-amount-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-amt-btn {
+  padding: 6px 11px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid #cde0d6;
+  background: #f5faf7;
+  color: #0b4a33;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-amt-btn:hover,
+.quick-amt-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.quick-amt-payoff {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.quick-amt-payoff:hover {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+.members-top-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.paid-count-text {
+  color: #065f46;
+  font-weight: 700;
+}
+
+.members-pdf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #b5d5c6;
+  background: #eef8f3;
+  color: #065f46;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.members-pdf-btn:hover {
+  background: #065f46;
+  border-color: #065f46;
+  color: #ffffff;
+}
+
+.member-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.member-sort-chips,
+.member-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.msort-chip {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #d5e4dc;
+  background: #ffffff;
+  color: #35584a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.msort-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.msort-chip.is-warn.active {
+  background: #d97706;
+  border-color: #d97706;
+}
+
+.msort-chip.is-ok.active {
+  background: #059669;
+  border-color: #059669;
+}
+
+/* Mobile Member Card List (< 768px): Zero horizontal scroll */
+.member-mobile-list {
+  display: none;
+}
+
+.member-desktop-table {
+  display: block;
+}
+
+.member-row-clickable {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.member-row-clickable:hover {
+  background: #f4faf6 !important;
+}
+
+@media (max-width: 767px) {
+  .member-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .member-desktop-table {
+    display: none;
+  }
+
+  .data-workspace-card {
+    padding: 14px !important;
+  }
+
+  .members-top-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.member-mobile-card {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid #dce8e1;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.member-mobile-card:hover {
+  border-color: #0a5c40;
+  background: #f8fcf9;
+}
+
+.mmc-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mmc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mmc-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mmc-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0b2e21;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.mmc-meta {
+  font-size: 0.74rem;
+  color: #547266;
+}
+
+.mmc-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mmc-amount {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #065f46;
+  white-space: nowrap;
+}
+
+.mmc-chevron {
+  font-size: 1.15rem;
+  color: #7c978b;
+  line-height: 1;
+}
+
+.mmc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mmc-status-pill.is-paid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.mmc-status-pill.is-unpaid {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.mmc-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #e6f0ea;
+  overflow: hidden;
+}
+
+.mmc-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #d97706;
+  transition: width 0.25s ease;
+}
+
+.mmc-progress-fill.is-paid {
+  background: #059669;
+}
+
+/* Member Detail Bottom Sheet */
+.member-sheet-overlay {
+  align-items: flex-end;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .member-sheet-overlay {
+    align-items: center;
+    padding: var(--space-lg);
+  }
+}
+
+.member-detail-modal {
+  max-width: 520px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+}
+
+@media (min-width: 640px) {
+  .member-detail-modal {
+    border-radius: 18px;
+    padding: 22px;
+  }
+}
+
+.member-sheet-head {
+  margin-bottom: 0 !important;
+  align-items: flex-start !important;
+  gap: 10px;
+}
+
+.member-sheet-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.member-avatar-lg {
+  width: 42px;
+  height: 42px;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.member-sheet-title-wrap {
+  min-width: 0;
+}
+
+.member-sheet-title-wrap h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.member-sheet-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #46685b;
+}
+
+.member-target-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f6faf8;
+  border: 1px solid #dce8e1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mtb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #1f4436;
+}
+
+.member-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ms-action-btn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #cde0d6;
+  background: #ffffff;
+  color: #0b3b2a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.ms-action-btn:hover:not(:disabled) {
+  background: #f2f8f5;
+}
+
+.ms-action-btn.is-primary {
+  background: var(--primary-gradient);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.ms-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.member-tx-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.member-tx-heading {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #547266;
+}
+
+.member-tx-empty {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f6faf8;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #547266;
+}
+
+.member-tx-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member-tx-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #e5efe9;
+  background: #fbfdfb;
+}
+
+.member-tx-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.member-tx-date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0b2e21;
+}
+
+.member-tx-note {
+  font-size: 0.76rem;
+  color: #365246;
+}
+
+.member-tx-by {
+  font-size: 0.71rem;
+  color: #648276;
+}
+
+.member-tx-amt {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #065f46;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* PDF Report Type Selector inside Print Modal */
+.print-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.print-type-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--gray-200);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.print-type-card.active {
+  border-color: var(--primary);
+  background: rgba(10, 92, 64, 0.05);
+}
+
+.ptc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ptc-top strong {
+  font-size: 0.84rem;
+  color: var(--primary-dark);
+}
+
+.print-type-card > span {
+  font-size: 0.74rem;
+  color: var(--gray-600);
+  line-height: 1.35;
 }
 </style>
